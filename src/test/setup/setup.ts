@@ -25,9 +25,13 @@ export default async function setup() {
   console.log('Setting up the test db')
   await dropAllTables()
 
+  // DATABASE_URL is passed explicitly on purpose: drizzle-kit loads .env (the
+  // dev database) on its own and never overrides a variable that is already
+  // set, so without this a bare `APP_STAGE=test drizzle-kit ...` hits dev.
+  // --force skips the confirmation prompt, which fails without a TTY (CI).
   execSync('pnpm exec drizzle-kit push --force', {
     stdio: 'inherit',
-    env: { ...process.env, APP_STAGE: 'test' },
+    env: { ...process.env, APP_STAGE: 'test', DATABASE_URL: env.DATABASE_URL },
   })
   console.log('Test DB ready')
 

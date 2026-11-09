@@ -1,6 +1,8 @@
 import request from "supertest";
 import app from "../server.ts";
 import { cleanupDatabase, createTestHabit, createTestUser } from './setup/dbHelpers.ts'
+import db from "../db/connection.ts";
+import { tags } from "../db/schema.ts";
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -71,6 +73,21 @@ describe('Habit Endpoints', () => {
         .set(auth(token))
         .send({ name: '', frequency: 'daily', targetCount: 'three' })
         .expect(400)
+    })
+
+    it('should link a tag only once when it is sent twice', async () => {
+      const { token } = await createTestUser()
+      const [tag] = await db.insert(tags).values({ name: 'Health' }).returning()
+
+      // habit_tags has a unique (habit_id, tag_id) index: a duplicate link would be a 500
+      await request(app)
+        .post('/api/habits')
+        .set(auth(token))
+        .send({ name: 'Run', frequency: 'daily', tagIds: [tag.id, tag.id] })
+        .expect(201)
+
+      const response = await request(app).get('/api/habits').set(auth(token)).expect(200)
+      expect(response.body.habits[0].tags).toHaveLength(1)
     })
 
     it('should reject an unknown tag with 400', async () => {
