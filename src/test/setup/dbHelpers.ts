@@ -48,7 +48,7 @@ export const createTestHabit = async (userId: string, habitData: Partial<NewHabi
     frequency: 'daily',
     targetCount: 1,
     ...habitData
-  }
+  } satisfies Partial<NewHabit>
 
   const [habit] = await db
     .insert(habits)
@@ -59,6 +59,17 @@ export const createTestHabit = async (userId: string, habitData: Partial<NewHabi
     .returning()
 
   return habit
+}
+
+// Tags are global (no owner), so a name is all it takes. Unique by default: tags.name is unique.
+export const createTestTag = async (name = `Tag ${uniqueSuffix()}`) => {
+  const [tag] = await db.insert(tags).values({ name }).returning()
+  return tag
+}
+
+// Links a habit to tags the way POST /habits does: one habit_tags row per tag.
+export const addTagsToHabit = async (habitId: string, tagIds: string[]) => {
+  await db.insert(habitTags).values(tagIds.map((tagId) => ({ habitId, tagId })))
 }
 
 // Empties every table but keeps the schema (the global setup creates/drops that).

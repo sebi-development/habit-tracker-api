@@ -1,8 +1,9 @@
 import request from "supertest";
 import app from "../server.ts";
-import { cleanupDatabase, createTestHabit, createTestUser } from './setup/dbHelpers.ts'
+import { addTagsToHabit, cleanupDatabase, createTestHabit, createTestTag, createTestUser } from './setup/dbHelpers.ts'
 import db from "../db/connection.ts";
-import { tags } from "../db/schema.ts";
+import { tags, FREQUENCIES } from "../db/schema.ts";
+import { run } from "node:test";
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -36,6 +37,95 @@ describe('Habit Endpoints', () => {
       expect(response.body.habits[0].name).toBe('Mine')
       expect(response.body.habits[0].tags).toEqual([])
       expect(response.body.habits[0]).not.toHaveProperty('habitTags')
+    })
+
+    describe('filters', () => {
+      // The data every test in this block starts from:
+      //
+      //   habit      frequency   active   tags               owner
+      //   ─────      ─────────   ──────   ────────────────   ─────
+      //   Read       daily       yes      (none)             me
+      //   Run        weekly      yes      Health, Morning    me
+      //   Meditate   weekly      no       Morning            me
+      //   Swim       weekly      yes      Health             someone else  <- must never show up
+      //
+      let token: string
+      let healthTagId: string
+
+      beforeEach(async () => {
+        const me = await createTestUser()
+        const otherUser = await createTestUser()
+        token = me.token
+
+        const healthTag = await createTestTag('Health')
+        const morningTag = await createTestTag('Morning')
+        healthTagId = healthTag.id
+
+        await createTestHabit(me.user.id, { name: 'Read', frequency: 'daily' })
+        const runHabit = await createTestHabit(me.user.id, { name: 'Run', frequency: 'weekly' })
+        const meditateHabit = await createTestHabit(me.user.id, { name: 'Meditate', frequency: 'weekly', isActive: false })
+        const swimHabit = await createTestHabit(otherUser.user.id, { name: 'Swim', frequency: 'weekly' })
+
+        await addTagsToHabit(runHabit.id, [healthTag.id, morningTag.id])
+        await addTagsToHabit(meditateHabit.id, [morningTag.id])
+        await addTagsToHabit(swimHabit.id, [healthTag.id])
+      })
+
+      // The names in a response, sorted, so a test doesn't depend on the default ordering.
+      const namesOf = (response: request.Response) =>
+        response.body.habits.map((habit: { name: string }) => habit.name).sort()
+
+      it('should return only the habits with the given frequency', async () => {
+        const response = await request(app).get('/api/habits?frequency=weekly').set(auth(token)).expect(200)
+
+        // Swim is weekly too, but belongs to someone else, so it must not be here.
+        expect(namesOf(response)).toEqual(['Meditate', 'Run'])
+      })
+
+      it('should return only active habits for isActive=true', async () => {
+        const response = await request(app).get('/api/habits?isActive=true').set(auth(token)).expect(200)
+
+        expect(namesOf(response)).toEqual(['Read', 'Run'])
+      })
+
+      it('should return only inactive habits for isActive=false (the "false" string must not become true)', async () => {
+        const response = await request(app).get('/api/habits?isActive=false').set(auth(token)).expect(200)
+
+        expect(namesOf(response)).toEqual(['Meditate'])
+      })
+
+      it('should return only the habits with the given tag, each still showing ALL its tags', async () => {
+        const response = await request(app).get(`/api/habits?tagId=${healthTagId}`).set(auth(token)).expect(200)
+
+        // Swim has Health too, but is not mine. Read has no tags. Meditate has only Morning.
+        expect(namesOf(response)).toEqual(['Run'])
+
+        // Run was found through Health, but its other tag must not be filtered away.
+        const [runHabit] = response.body.habits
+        expect(runHabit.tags.map((tag: { name: string }) => tag.name).sort()).toEqual(['Health', 'Morning'])
+      })
+
+      it('should combine filters: frequency=weekly + isActive=true gives only Run', async () => {
+        const response = await request(app)
+          .get('/api/habits?frequency=weekly&isActive=true')
+          .set(auth(token))
+          .expect(200)
+
+        expect(namesOf(response)).toEqual(['Run'])
+      })
+
+      it('should return an empty list when nothing matches', async () => {
+        // Nobody has a monthly habit
+        const response = await request(app).get('/api/habits?frequency=monthly').set(auth(token)).expect(200)
+
+        expect(response.body.habits).toEqual([])
+      })
+
+      it.each(['frequency=banana', 'isActive=yes', 'tagId=abc'])('should reject "%s" with 400', async (query) => {
+        const response = await request(app).get(`/api/habits?${query}`).set(auth(token)).expect(400)
+
+        expect(response.body.error).toBe('Invalid query params')
+      })
     })
   })
 
@@ -73,6 +163,35 @@ describe('Habit Endpoints', () => {
         .set(auth(token))
         .send({ name: '', frequency: 'daily', targetCount: 'three' })
         .expect(400)
+    })
+
+    it.each(FREQUENCIES)('should accept the frequency "%s"', async (frequency) => {
+      const { token } = await createTestUser()
+
+      const response = await request(app)
+        .post('/api/habits')
+        .set(auth(token))
+        .send({ name: 'Read', frequency })
+        .expect(201)
+
+      expect(response.body.habit.frequency).toBe(frequency)
+    })
+
+    // Strict on purpose: "Daily" is rejected, not quietly lowercased.
+    it.each(['banana', 'Daily', ' daily', ''])('should reject the frequency "%s" with 400', async (frequency) => {
+      const { token } = await createTestUser()
+
+      await request(app)
+        .post('/api/habits')
+        .set(auth(token))
+        .send({ name: 'Read', frequency })
+        .expect(400)
+    })
+
+    it('should reject a missing frequency with 400', async () => {
+      const { token } = await createTestUser()
+
+      await request(app).post('/api/habits').set(auth(token)).send({ name: 'Read' }).expect(400)
     })
 
     it('should link a tag only once when it is sent twice', async () => {
@@ -142,6 +261,33 @@ describe('Habit Endpoints', () => {
         .expect(200)
 
       expect(response.body.habit).toMatchObject({ name: 'New', frequency: 'daily' })
+    })
+
+    it('should change the frequency to another valid value', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id, { frequency: 'daily' })
+
+      const response = await request(app)
+        .patch(`/api/habits/${habit.id}`)
+        .set(auth(token))
+        .send({ frequency: 'weekly' })
+        .expect(200)
+
+      expect(response.body.habit.frequency).toBe('weekly')
+    })
+
+    it('should reject an invalid frequency and leave the habit unchanged', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id, { frequency: 'daily' })
+
+      await request(app)
+        .patch(`/api/habits/${habit.id}`)
+        .set(auth(token))
+        .send({ frequency: 'banana' })
+        .expect(400)
+
+      const response = await request(app).get(`/api/habits/${habit.id}`).set(auth(token)).expect(200)
+      expect(response.body.habit.frequency).toBe('daily')
     })
 
     it('should reject an empty body', async () => {

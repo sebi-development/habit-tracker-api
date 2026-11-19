@@ -13,8 +13,6 @@ const createPool = () => {
     connectionTimeoutMillis: 10_000,
   })
 
-  // Idle connections can be dropped by the server (Neon does this). Without a
-  // listener, that 'error' event is unhandled and crashes the whole process.
   pool.on('error', (err) => {
     console.error('Unexpected database pool error', err)
   })

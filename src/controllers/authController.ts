@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import db from '../db/connection.ts'
-import { users, type RegisterInput, type LoginInput } from '../db/schema.ts'
+import { users } from '../db/schema.ts'
+import type { RegisterInput, LoginInput } from '../validation/auth.ts'
 import { generateToken } from '../utils/jwt.ts'
 import { comparePasswords, hashPassword } from '../utils/passwords.ts'
 import { AppError } from '../utils/errors.ts'

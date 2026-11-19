@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { execSync } from 'node:child_process'
 import db from '../../db/connection.ts'
-import { users, habits, entries, tags, habitTags } from '../../db/schema.ts'
+import { users, habits, entries, tags, habitTags, frequencyEnum } from '../../db/schema.ts'
 import { env } from '../../../env.ts'
 
 // Every table in schema.ts. CASCADE handles foreign keys, so order doesn't matter.
@@ -11,6 +11,8 @@ const dropAllTables = async () => {
   for (const table of tables) {
     await db.execute(sql`DROP TABLE IF EXISTS ${table} CASCADE`)
   }
+  // Enum types are separate database objects: DROP TABLE leaves them behind.
+  await db.execute(sql`DROP TYPE IF EXISTS ${sql.identifier(frequencyEnum.enumName)}`)
 }
 
 // Vitest globalSetup: runs once before all test files; the returned function

@@ -107,6 +107,8 @@ Content-Type: application/json
 }
 ```
 
+`frequency` is required and must be exactly `daily`, `weekly` or `monthly` (lowercase). Any other value, including `"Daily"`, returns `400`.
+
 **Response (201 Created):**
 ```json
 {

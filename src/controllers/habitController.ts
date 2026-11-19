@@ -1,20 +1,18 @@
 import type { Response } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import db from '../db/connection.ts'
-import {
-  habits,
-  habitTags,
-  entries,
-  type CreateHabitInput,
-  type UpdateHabitInput,
-  type CompleteHabitInput,
-  type HabitParams,
-} from '../db/schema.ts'
-import { and, desc, eq } from 'drizzle-orm'
+import { habits, habitTags, entries } from '../db/schema.ts'
+import type {
+  CreateHabitInput,
+  UpdateHabitInput,
+  CompleteHabitInput,
+  HabitParams,
+  ListHabitsQuery,
+} from '../validation/habits.ts'
+import { and, asc, desc, eq, exists } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
 
 
-// The same tag sent twice would create two identical habit_tags rows.
 const uniqueTagLinks = (habitId: string, tagIds: string[]) =>
   [...new Set(tagIds)].map((tagId) => ({ habitId, tagId }))
 
@@ -59,8 +57,25 @@ export const createHabit = async (
 }
 
 export const getUserHabits = async (req: AuthenticatedRequest, res: Response) => {
+  const { frequency, isActive, tagId, sort, order } = req.query as unknown as ListHabitsQuery
+
+  const conditions = [eq(habits.userId, req.user!.id)]
+  const direction = order === 'asc' ? asc : desc
+
+  if (frequency) conditions.push(eq(habits.frequency, frequency))
+  if (isActive !== undefined) {
+    conditions.push(eq(habits.isActive ,isActive))
+  }
+  if (tagId) {
+    conditions.push(
+      exists(
+        db.select().from(habitTags).where(and(eq(habitTags.habitId, habits.id), eq(habitTags.tagId, tagId)))
+      )
+    )
+  }
+
   const userHabitsWithTags = await db.query.habits.findMany({
-    where: eq(habits.userId, req.user!.id),
+    where: and(...conditions),
     with: {
       habitTags: {
         with: {
@@ -68,7 +83,7 @@ export const getUserHabits = async (req: AuthenticatedRequest, res: Response) =>
         }
       }
     },
-    orderBy: [desc(habits.createdAt)]
+    orderBy: 
   })
 
   res.json({

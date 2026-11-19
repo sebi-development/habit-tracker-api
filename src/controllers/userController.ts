@@ -1,12 +1,8 @@
 import type { Response } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import db from '../db/connection.ts'
-import {
-  users,
-  type ListUsersQuery,
-  type UpdateUserInput,
-  type UserParams,
-} from '../db/schema.ts'
+import { users } from '../db/schema.ts'
+import type { ListUsersQuery, UpdateUserInput, UserParams } from '../validation/users.ts'
 import { count, eq } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
 

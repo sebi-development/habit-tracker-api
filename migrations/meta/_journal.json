@@ -15,6 +15,13 @@
       "when": 1794259968725,
       "tag": "0001_add_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794950383545,
+      "tag": "0002_typed_frequency",
+      "breakpoints": true
     }
   ]
 }

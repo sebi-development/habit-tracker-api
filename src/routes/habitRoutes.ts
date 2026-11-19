@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { validateBody, validateParams } from "../middleware/validation.ts";
+import { validateBody, validateParams, validateQuery } from "../middleware/validation.ts";
 import { authenticateToken } from "../middleware/auth.ts";
 import {
   completeHabit,
@@ -13,14 +13,15 @@ import {
   completeHabitSchema,
   createHabitSchema,
   habitParamsSchema,
+  listHabitsQuerySchema,
   updateHabitSchema
-} from "../db/schema.ts";
+} from "../validation/habits.ts";
 
 const router = Router()
 
 router.use(authenticateToken)
 
-router.get('/', getUserHabits)
+router.get('/',validateQuery(listHabitsQuerySchema), getUserHabits)
 router.post('/', validateBody(createHabitSchema), createHabit)
 
 router.get('/:id', validateParams(habitParamsSchema), getHabit)

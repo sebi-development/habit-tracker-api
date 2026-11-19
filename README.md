@@ -41,7 +41,7 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | POST | `/api/auth/register` | no | Create an account, returns the user and a token |
 | POST | `/api/auth/login` | no | Log in with `email` or `username` plus `password` |
 | GET | `/api/habits` | yes | List your habits with their tags |
-| POST | `/api/habits` | yes | Create a habit, optionally with `tagIds` |
+| POST | `/api/habits` | yes | Create a habit; `frequency` is `daily`, `weekly` or `monthly`; optional `tagIds` |
 | GET | `/api/habits/:id` | yes | One habit with its tags and its 30 most recent completions |
 | PATCH | `/api/habits/:id` | yes | Update any habit fields; `tagIds` replaces its tags |
 | DELETE | `/api/habits/:id` | yes | Delete a habit and its completions (204) |
