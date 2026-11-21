@@ -70,9 +70,23 @@ Content-Type: application/json
 
 #### Get All User Habits
 ```http
-GET /habits
+GET /habits?frequency=weekly&isActive=true&sort=name&order=asc&limit=20
 Authorization: Bearer <token>
 ```
+
+All query parameters are optional:
+
+| Parameter | Values | Default | Description |
+| --- | --- | --- | --- |
+| `frequency` | `daily`, `weekly`, `monthly` | | Only habits with this frequency |
+| `isActive` | `true`, `false` | | Only active or only inactive habits |
+| `tagId` | tag id (UUID) | | Only habits with this tag; they still return all of their tags |
+| `sort` | `createdAt`, `name` | `createdAt` | What to sort by |
+| `order` | `asc`, `desc` | `desc` | Sort direction (ties are broken by id) |
+| `limit` | 1 to 100 | `20` | Habits per page |
+| `cursor` | habit id (UUID) | | Continue after this habit |
+
+An invalid value returns `400` (`Invalid query params`). A `cursor` that is not one of your habits returns `400 Invalid cursor`, the same for unknown, deleted and other users' habits.
 
 **Response (200 OK):**
 ```json
@@ -87,11 +101,19 @@ Authorization: Bearer <token>
       "targetCount": 1,
       "isActive": true,
       "createdAt": "2024-01-01T00:00:00Z",
-      "updatedAt": "2024-01-01T00:00:00Z"
+      "updatedAt": "2024-01-01T00:00:00Z",
+      "tags": []
     }
-  ]
+  ],
+  "pagination": {
+    "limit": 20,
+    "hasMore": true,
+    "nextCursor": "id-of-the-last-habit-on-this-page"
+  }
 }
 ```
+
+To get the next page, repeat the request with `cursor=<nextCursor>`. Stop when `hasMore` is `false` (`nextCursor` is then `null`).
 
 #### Create New Habit
 ```http
@@ -387,13 +409,15 @@ The API implements rate limiting to prevent abuse:
 
 ## Pagination
 
-List endpoints support pagination via query parameters:
-- `page`: Page number (default: 1)
-- `limit`: Items per page (default: 10, max: 100)
+List endpoints use one of two styles:
+
+- **`GET /habits`: cursor based.** `limit` (default 20, max 100) and `cursor`. The response contains `pagination.nextCursor` and `pagination.hasMore`. Pages stay consistent when habits are added or removed between requests.
+- **`GET /users`: offset based.** `limit` (default 20, max 100) and `offset` (default 0). The response contains `pagination.total`.
 
 Example:
 ```http
-GET /habits?page=2&limit=20
+GET /habits?limit=20&cursor=<nextCursor from the previous page>
+GET /users?limit=20&offset=40
 ```
 
 ## Webhook Events (Future Enhancement)

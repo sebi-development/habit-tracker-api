@@ -40,6 +40,6 @@ export const listHabitsQuerySchema = z.object({
   order: z.enum(['asc', 'desc']).default('desc'),
 
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  cursor: z.string().optional()
+  cursor: z.uuid().optional()
 })
 export type ListHabitsQuery = z.infer<typeof listHabitsQuerySchema>

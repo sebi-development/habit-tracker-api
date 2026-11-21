@@ -40,7 +40,7 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | GET | `/health/ready` | no | Readiness check: 200 if the database is reachable, 503 if not |
 | POST | `/api/auth/register` | no | Create an account, returns the user and a token |
 | POST | `/api/auth/login` | no | Log in with `email` or `username` plus `password` |
-| GET | `/api/habits` | yes | List your habits with their tags |
+| GET | `/api/habits` | yes | List your habits with their tags. Filter, sort and page through them (see below) |
 | POST | `/api/habits` | yes | Create a habit; `frequency` is `daily`, `weekly` or `monthly`; optional `tagIds` |
 | GET | `/api/habits/:id` | yes | One habit with its tags and its 30 most recent completions |
 | PATCH | `/api/habits/:id` | yes | Update any habit fields; `tagIds` replaces its tags |
@@ -49,6 +49,31 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | GET | `/api/users` | yes | Browse users (`id`, `username` only), paginated with `limit` and `offset` |
 | GET | `/api/users/:id` | yes | Your full profile for your own id, public fields for anyone else's |
 | PUT | `/api/users/:id` | yes | Update your own profile (403 for anyone else's) |
+
+### Listing habits: filters, sorting and pagination
+
+`GET /api/habits` accepts these optional query parameters:
+
+| Parameter | Values | Default | Description |
+| --- | --- | --- | --- |
+| `frequency` | `daily`, `weekly`, `monthly` | | Only habits with this frequency |
+| `isActive` | `true`, `false` | | Only active or only inactive habits |
+| `tagId` | a tag id | | Only habits that have this tag (they still return all of their tags) |
+| `sort` | `createdAt`, `name` | `createdAt` | What to sort by |
+| `order` | `asc`, `desc` | `desc` | Sort direction |
+| `limit` | 1 to 100 | `20` | Habits per page |
+| `cursor` | a habit id | | Continue after this habit (see below) |
+
+Pagination is cursor based. The response includes `pagination.nextCursor`, the id of the last habit on the page. Send it back as `?cursor=<nextCursor>` to get the next page, and stop when `hasMore` is `false`. Unlike offset paging, pages don't shift or repeat when habits are added in between.
+
+```json
+{
+  "habits": [ ... ],
+  "pagination": { "limit": 20, "hasMore": true, "nextCursor": "3f1c..." }
+}
+```
+
+A cursor that doesn't match one of your habits (unknown, deleted, or someone else's) returns the same `400 Invalid cursor`, so it can't be used to find out which ids exist.
 
 Try it against the live API (replace the URL with `http://localhost:3000` to run it locally):
 

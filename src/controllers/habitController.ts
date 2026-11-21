@@ -9,7 +9,7 @@ import type {
   HabitParams,
   ListHabitsQuery,
 } from '../validation/habits.ts'
-import { and, asc, desc, eq, exists } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, sql, type AnyColumn } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
 
 
@@ -39,7 +39,6 @@ export const createHabit = async (
   const habit = await db.transaction(async (tx) => {
     const [newHabit] = await tx.insert(habits).values({
       ...habitData,
-      // `!` = "trust me, it's set": authenticateToken runs before this route
       userId: req.user!.id,
     }).returning()
 
@@ -56,15 +55,29 @@ export const createHabit = async (
   })
 }
 
+const sortColumns: Record<ListHabitsQuery['sort'], AnyColumn> = { createdAt: habits.createdAt, name: habits.name }
 export const getUserHabits = async (req: AuthenticatedRequest, res: Response) => {
-  const { frequency, isActive, tagId, sort, order } = req.query as unknown as ListHabitsQuery
+  const { frequency, isActive, tagId, sort, order, cursor, limit } = req.query as unknown as ListHabitsQuery
 
   const conditions = [eq(habits.userId, req.user!.id)]
   const direction = order === 'asc' ? asc : desc
 
+  if (cursor) {
+    const bookmark = await db.query.habits.findFirst({ where: ownedBy(cursor, req.user!.id) })
+    if (!bookmark) throw new AppError(400, 'Invalid cursor')
+
+    const operator = order === 'asc' ? sql`>` : sql`<`
+    conditions.push(sql`
+  (${sortColumns[sort]}, ${habits.id}) ${operator} (
+    select ${sortColumns[sort]}, ${habits.id} from ${habits} where ${habits.id} = ${cursor}
+  )
+  ` )
+
+  }
+
   if (frequency) conditions.push(eq(habits.frequency, frequency))
   if (isActive !== undefined) {
-    conditions.push(eq(habits.isActive ,isActive))
+    conditions.push(eq(habits.isActive, isActive))
   }
   if (tagId) {
     conditions.push(
@@ -74,20 +87,29 @@ export const getUserHabits = async (req: AuthenticatedRequest, res: Response) =>
     )
   }
 
-  const userHabitsWithTags = await db.query.habits.findMany({
+  // Up to `limit + 1` habits: the extra one only tells us whether another page exists
+  // and is never sent to the client.
+  const rows = await db.query.habits.findMany({
     where: and(...conditions),
     with: {
       habitTags: {
         with: {
           tag: true
-        }
+        },
       }
     },
-    orderBy: 
+    orderBy: [direction(sortColumns[sort]), direction(habits.id)],
+    limit: limit + 1
   })
 
+  const hasMore = rows.length > limit
+  const page = rows.slice(0, limit)
+  // The cursor is the id of the last habit we send; the next request continues after it.
+  const nextCursor = hasMore ? page.at(-1)!.id : null
+
   res.json({
-    habits: userHabitsWithTags.map(flattenTags)
+    habits: page.map(flattenTags),
+    pagination: { limit, hasMore, nextCursor }
   })
 }
 

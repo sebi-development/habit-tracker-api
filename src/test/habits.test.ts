@@ -127,6 +127,186 @@ describe('Habit Endpoints', () => {
         expect(response.body.error).toBe('Invalid query params')
       })
     })
+
+    describe('sorting', () => {
+      // Three habits of mine, created in this order (so "oldest" and "newest" are known):
+      //
+      //   created 1st    created 2nd    created 3rd
+      //   Read           Run            Meditate
+      //
+      let token: string
+
+      beforeEach(async () => {
+        const me = await createTestUser()
+        token = me.token
+
+        await createTestHabit(me.user.id, { name: 'Read' })
+        await createTestHabit(me.user.id, { name: 'Run' })
+        await createTestHabit(me.user.id, { name: 'Meditate' })
+      })
+
+      // The names in the order the API sent them. No .sort() here: for these tests the order IS the result.
+      const namesInOrder = (response: request.Response): string[] =>
+        response.body.habits.map((habit: { name: string }) => habit.name)
+
+      it('should list the newest habit first when no sorting is asked for', async () => {
+        const response = await request(app).get('/api/habits').set(auth(token)).expect(200)
+
+        expect(namesInOrder(response)).toEqual(['Meditate', 'Run', 'Read'])
+      })
+
+      it('should sort by createdAt ascending (oldest first)', async () => {
+        const response = await request(app).get('/api/habits?sort=createdAt&order=asc').set(auth(token)).expect(200)
+
+        expect(namesInOrder(response)).toEqual(['Read', 'Run', 'Meditate'])
+      })
+
+      it('should sort by name from A to Z', async () => {
+        const response = await request(app).get('/api/habits?sort=name&order=asc').set(auth(token)).expect(200)
+
+        expect(namesInOrder(response)).toEqual(['Meditate', 'Read', 'Run'])
+      })
+
+      it('should sort by name from Z to A', async () => {
+        const response = await request(app).get('/api/habits?sort=name&order=desc').set(auth(token)).expect(200)
+
+        expect(namesInOrder(response)).toEqual(['Run', 'Read', 'Meditate'])
+      })
+
+      it.each(['sort=password', 'order=sideways'])('should reject "%s" with 400', async (query) => {
+        const response = await request(app).get(`/api/habits?${query}`).set(auth(token)).expect(400)
+
+        expect(response.body.error).toBe('Invalid query params')
+      })
+    })
+
+    describe('pagination', () => {
+      // The cursor is the id of the last habit on the previous page.
+      let token: string
+      let otherUsersHabitId: string
+
+      beforeEach(async () => {
+        const me = await createTestUser()
+        const otherUser = await createTestUser()
+        token = me.token
+
+        const otherUsersHabit = await createTestHabit(otherUser.user.id, { name: 'Swim' })
+        otherUsersHabitId = otherUsersHabit.id
+      })
+
+      it('should answer 400 "Invalid cursor" for a habit id that does not exist', async () => {
+        const response = await request(app).get(`/api/habits?cursor=${MISSING_ID}`).set(auth(token)).expect(400)
+
+        expect(response.body).toEqual({ error: 'Invalid cursor' })
+      })
+
+      it('should answer a cursor that is someone else\'s habit exactly like one that does not exist', async () => {
+        const unknown = await request(app).get(`/api/habits?cursor=${MISSING_ID}`).set(auth(token)).expect(400)
+        const foreign = await request(app).get(`/api/habits?cursor=${otherUsersHabitId}`).set(auth(token)).expect(400)
+
+        // Same status AND same body: nothing here tells a client which ids exist.
+        expect(foreign.body).toEqual(unknown.body)
+      })
+
+      it('should reject a cursor that is not a UUID with 400', async () => {
+        await request(app).get('/api/habits?cursor=abc').set(auth(token)).expect(400)
+      })
+    })
+
+    describe('paging through the whole list', () => {
+      // Seven habits of mine, with deliberate name ties (three "Run", two "Read"),
+      // plus one habit of someone else's that must never show up:
+      //
+      //   created:   1:Run  2:Read  3:Run  4:Meditate  5:Swim  6:Run  7:Yoga      (mine)
+      //                                                         "Hidden"          (someone else's)
+      //
+      const habitNames = ['Run', 'Read', 'Run', 'Meditate', 'Swim', 'Run', 'Yoga']
+      let token: string
+      let createdIds: string[] // in the order the habits were created
+
+      beforeEach(async () => {
+        const me = await createTestUser()
+        const otherUser = await createTestUser()
+        token = me.token
+        createdIds = []
+
+        for (const name of habitNames) {
+          const habit = await createTestHabit(me.user.id, { name })
+          createdIds.push(habit.id)
+        }
+        await createTestHabit(otherUser.user.id, { name: 'Hidden' })
+      })
+
+      // Follows nextCursor page by page until hasMore is false. Returns the habits of every page.
+      // The loop is capped, so a bug that never ends the paging fails the test instead of hanging it.
+      const fetchAllPages = async (query: string, limit: number) => {
+        const pages: { id: string; name: string }[][] = []
+        let cursor: string | null = null
+
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const cursorPart: string = cursor ? `&cursor=${cursor}` : ''
+          const response: request.Response = await request(app)
+            .get(`/api/habits?${query}&limit=${limit}${cursorPart}`)
+            .set(auth(token))
+            .expect(200)
+
+          pages.push(response.body.habits)
+          if (!response.body.pagination.hasMore) break
+          cursor = response.body.pagination.nextCursor
+        }
+        return pages
+      }
+
+      it.each([
+        { sort: 'createdAt', order: 'asc' },
+        { sort: 'createdAt', order: 'desc' },
+        { sort: 'name', order: 'asc' },
+        { sort: 'name', order: 'desc' },
+      ])('should visit every habit exactly once, in order, when sorted by $sort $order', async ({ sort, order }) => {
+        const pages = await fetchAllPages(`sort=${sort}&order=${order}`, 3)
+
+        // 7 habits, 3 per page: 3 + 3 + 1
+        expect(pages.map((page) => page.length)).toEqual([3, 3, 1])
+
+        const ids = pages.flat().map((habit) => habit.id)
+        const names = pages.flat().map((habit) => habit.name)
+
+        // No duplicates and no gaps: exactly my seven habits, each once.
+        expect(new Set(ids).size).toBe(7)
+        expect([...ids].sort()).toEqual([...createdIds].sort())
+
+        // And in the right order (known from how the data was created).
+        if (sort === 'createdAt') {
+          expect(ids).toEqual(order === 'asc' ? createdIds : [...createdIds].reverse())
+        } else {
+          const alphabetical = [...habitNames].sort()
+          expect(names).toEqual(order === 'asc' ? alphabetical : alphabetical.reverse())
+        }
+      })
+
+      it('should report hasMore and the id of the last habit on the page as nextCursor', async () => {
+        // Default order is newest first, so page 1 holds habits 7, 6 and 5.
+        const response = await request(app).get('/api/habits?limit=3').set(auth(token)).expect(200)
+
+        expect(response.body.habits).toHaveLength(3)
+        expect(response.body.pagination).toEqual({
+          limit: 3,
+          hasMore: true,
+          nextCursor: createdIds[4], // habit 5, the last one sent (not the extra one fetched)
+        })
+      })
+
+      it.each([7, 100])('should report no more pages and no cursor when limit=%i covers the whole list', async (limit) => {
+        const response = await request(app).get(`/api/habits?limit=${limit}`).set(auth(token)).expect(200)
+
+        expect(response.body.habits).toHaveLength(7)
+        expect(response.body.pagination).toEqual({ limit, hasMore: false, nextCursor: null })
+      })
+
+      it.each(['limit=0', 'limit=101', 'limit=abc'])('should reject "%s" with 400', async (query) => {
+        await request(app).get(`/api/habits?${query}`).set(auth(token)).expect(400)
+      })
+    })
   })
 
   describe('POST /api/habits', () => {
