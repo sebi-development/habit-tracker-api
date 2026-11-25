@@ -262,29 +262,72 @@ Authorization: Bearer <token>
 ```http
 POST /habits/:id/complete
 Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "note": "Felt great",
+  "completionDate": "2026-01-15T12:00:00.000Z"
+}
 ```
+
+The body is optional. Without it the completion is recorded as done just now. `note` is at most 500 characters, and `completionDate` lets you log an earlier day but can't be in the future (`400`).
 
 **Response (201 Created):**
 ```json
 {
-  "message": "Habit completed successfully",
+  "message": "Habit completed",
   "entry": {
     "id": "uuid-here",
     "habitId": "habit-uuid",
-    "completion_date": "2024-01-01T12:00:00Z",
-    "note": null,
-    "createdAt": "2024-01-01T12:00:00Z"
+    "completionDate": "2026-01-15T12:00:00.000Z",
+    "note": "Felt great",
+    "createdAt": "2026-01-15T12:00:00.000Z"
   }
 }
 ```
 
-**Error Response (409 Conflict) - Already completed today:**
+A habit can currently be completed more than once on the same day.
+
+#### List Completions
+```http
+GET /habits/:id/entries?from=2026-11-01&to=2026-12-01&limit=30
+Authorization: Bearer <token>
+```
+
+All query parameters are optional:
+
+| Parameter | Values | Default | Description |
+| --- | --- | --- | --- |
+| `from` | a date or timestamp | | Only completions on or after this moment (**inclusive**) |
+| `to` | a date or timestamp | | Only completions before this moment (**exclusive**) |
+| `limit` | 1 to 100 | `30` | Maximum number of completions |
+
+The range is half-open, so `from=2026-11-01&to=2026-12-01` is exactly November: a completion at midnight on December 1st is not included, and the next month's range starts right where this one ends. A `from` that is after `to`, or a value that isn't a date, returns `400`.
+
+**Response (200 OK):**
 ```json
 {
-  "error": "Habit already completed today",
-  "message": "You can only complete a habit once per day"
+  "entries": [
+    {
+      "id": "uuid-here",
+      "habitId": "habit-uuid",
+      "completionDate": "2026-11-30T12:00:00.000Z",
+      "note": null,
+      "createdAt": "2026-11-30T12:00:00.000Z"
+    }
+  ]
 }
 ```
+
+Newest first. A habit that doesn't exist or isn't yours returns `404 Habit not found`.
+
+#### Delete a Completion
+```http
+DELETE /habits/:id/entries/:entryId
+Authorization: Bearer <token>
+```
+
+**Response: 204 No Content.** The habit and its other completions are untouched. If the entry doesn't exist, isn't yours, or belongs to a different habit than the one in the URL, the answer is the same `404 Entry not found`.
 
 ### Habit Statistics
 

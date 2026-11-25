@@ -9,6 +9,7 @@ import {
   getUserHabits,
   updateHabit
 } from "../controllers/habitController.ts";
+import { deleteEntry, listEntries } from "../controllers/entryController.ts";
 import {
   completeHabitSchema,
   createHabitSchema,
@@ -16,6 +17,7 @@ import {
   listHabitsQuerySchema,
   updateHabitSchema
 } from "../validation/habits.ts";
+import { entryParamsSchema, listEntriesQuerySchema } from "../validation/entries.ts";
 
 const router = Router()
 
@@ -28,6 +30,8 @@ router.get('/:id', validateParams(habitParamsSchema), getHabit)
 router.patch('/:id', validateParams(habitParamsSchema), validateBody(updateHabitSchema), updateHabit)
 router.delete('/:id', validateParams(habitParamsSchema), deleteHabit)
 
+router.get('/:id/entries', validateParams(habitParamsSchema), validateQuery(listEntriesQuerySchema), listEntries)
+router.delete('/:id/entries/:entryId', validateParams(entryParamsSchema), deleteEntry)
 router.post('/:id/complete', validateParams(habitParamsSchema), validateBody(completeHabitSchema), completeHabit)
 
 export default router

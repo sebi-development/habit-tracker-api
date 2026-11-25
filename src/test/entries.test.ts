@@ -1,0 +1,182 @@
+import request from "supertest";
+import app from "../server.ts";
+import { cleanupDatabase, createTestEntry, createTestHabit, createTestUser } from './setup/dbHelpers.ts'
+
+const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
+const MISSING_ID = '00000000-0000-0000-0000-000000000000'
+
+describe('Entry Endpoints', () => {
+  afterEach(async () => {
+    await cleanupDatabase()
+  })
+
+  describe('GET /api/habits/:id/entries', () => {
+    // My habit "Run" with five completions, two of them exactly ON a range boundary:
+    //
+    //   Oct 30     Nov 1          Nov 15      Nov 30      Dec 1
+    //   12:00      00:00:00       12:00       12:00       00:00:00
+    //   ──●─────────●──────────────●───────────●───────────●──────▶
+    //               ▲ from=Nov 1 INCLUDES it                ▲ to=Dec 1 EXCLUDES it
+    //
+    // plus one completion of ANOTHER habit of mine, which must never show up here.
+    const dates = [
+      '2026-10-30T12:00:00.000Z',
+      '2026-11-01T00:00:00.000Z',
+      '2026-11-15T12:00:00.000Z',
+      '2026-11-30T12:00:00.000Z',
+      '2026-12-01T00:00:00.000Z',
+    ]
+    let token: string
+    let runId: string
+
+    beforeEach(async () => {
+      const me = await createTestUser()
+      token = me.token
+
+      const run = await createTestHabit(me.user.id, { name: 'Run' })
+      const read = await createTestHabit(me.user.id, { name: 'Read' })
+      runId = run.id
+
+      for (const date of dates) await createTestEntry(run.id, date)
+      await createTestEntry(read.id, '2026-11-15T12:00:00.000Z')
+    })
+
+    // The completion dates in a response, in the order the API sent them.
+    const datesOf = (response: request.Response): string[] =>
+      response.body.entries.map((entry: { completionDate: string }) => entry.completionDate)
+
+    it('should list the entries of the habit, newest first', async () => {
+      const response = await request(app).get(`/api/habits/${runId}/entries`).set(auth(token)).expect(200)
+
+      expect(datesOf(response)).toEqual([...dates].reverse())
+    })
+
+    it('should include an entry that is exactly on `from`', async () => {
+      const response = await request(app).get(`/api/habits/${runId}/entries?from=2026-11-01`).set(auth(token)).expect(200)
+
+      expect(datesOf(response)).toEqual([dates[4], dates[3], dates[2], dates[1]])
+    })
+
+    it('should exclude an entry that is exactly on `to`', async () => {
+      const response = await request(app).get(`/api/habits/${runId}/entries?to=2026-12-01`).set(auth(token)).expect(200)
+
+      expect(datesOf(response)).toEqual([dates[3], dates[2], dates[1], dates[0]])
+    })
+
+    it('should return exactly November for from=2026-11-01&to=2026-12-01', async () => {
+      const response = await request(app)
+        .get(`/api/habits/${runId}/entries?from=2026-11-01&to=2026-12-01`)
+        .set(auth(token))
+        .expect(200)
+
+      expect(datesOf(response)).toEqual([dates[3], dates[2], dates[1]])
+    })
+
+    it('should return only the newest entries when limit is smaller', async () => {
+      const response = await request(app).get(`/api/habits/${runId}/entries?limit=2`).set(auth(token)).expect(200)
+
+      expect(datesOf(response)).toEqual([dates[4], dates[3]])
+    })
+
+    it('should return an empty list for a range with no entries', async () => {
+      const response = await request(app)
+        .get(`/api/habits/${runId}/entries?from=2027-01-01`)
+        .set(auth(token))
+        .expect(200)
+
+      expect(response.body.entries).toEqual([])
+    })
+
+    it('should return 404 for another user\'s habit', async () => {
+      const other = await createTestUser()
+
+      await request(app).get(`/api/habits/${runId}/entries`).set(auth(other.token)).expect(404)
+    })
+
+    it('should return 404 for a habit that does not exist', async () => {
+      await request(app).get(`/api/habits/${MISSING_ID}/entries`).set(auth(token)).expect(404)
+    })
+
+    it.each([
+      'from=2026-12-01&to=2026-11-01',
+      'from=yesterday',
+      'to=not-a-date',
+      'limit=0',
+      'limit=101',
+      'limit=abc',
+    ])('should reject "%s" with 400', async (query) => {
+      await request(app).get(`/api/habits/${runId}/entries?${query}`).set(auth(token)).expect(400)
+    })
+
+    it('should return 400 for a habit id that is not a UUID', async () => {
+      await request(app).get('/api/habits/abc/entries').set(auth(token)).expect(400)
+    })
+  })
+
+  describe('DELETE /api/habits/:id/entries/:entryId', () => {
+    // Two habits of mine with one entry each, and one habit of another user's with an entry:
+    //
+    //   me:     Run  ── runEntry          Read ── readEntry
+    //   other:  Swim ── swimEntry
+    let me: Awaited<ReturnType<typeof createTestUser>>
+    let other: Awaited<ReturnType<typeof createTestUser>>
+    let runId: string
+    let runEntryId: string
+    let readId: string
+    let readEntryId: string
+    let swimId: string
+    let swimEntryId: string
+
+    beforeEach(async () => {
+      me = await createTestUser()
+      other = await createTestUser()
+
+      const run = await createTestHabit(me.user.id, { name: 'Run' })
+      const read = await createTestHabit(me.user.id, { name: 'Read' })
+      const swim = await createTestHabit(other.user.id, { name: 'Swim' })
+      runId = run.id
+      readId = read.id
+      swimId = swim.id
+
+      runEntryId = (await createTestEntry(run.id)).id
+      readEntryId = (await createTestEntry(read.id)).id
+      swimEntryId = (await createTestEntry(swim.id)).id
+    })
+
+    const entryIdsOf = async (token: string, habitId: string): Promise<string[]> => {
+      const response = await request(app).get(`/api/habits/${habitId}/entries`).set(auth(token)).expect(200)
+      return response.body.entries.map((entry: { id: string }) => entry.id)
+    }
+
+    it('should delete my entry and leave everything else alone', async () => {
+      await request(app).delete(`/api/habits/${runId}/entries/${runEntryId}`).set(auth(me.token)).expect(204)
+
+      expect(await entryIdsOf(me.token, runId)).toEqual([])
+      expect(await entryIdsOf(me.token, readId)).toEqual([readEntryId])
+      // The habit itself is still there.
+      await request(app).get(`/api/habits/${runId}`).set(auth(me.token)).expect(200)
+    })
+
+    it('should return 404 for an entry of another user\'s habit and not delete it', async () => {
+      await request(app).delete(`/api/habits/${swimId}/entries/${swimEntryId}`).set(auth(me.token)).expect(404)
+
+      expect(await entryIdsOf(other.token, swimId)).toEqual([swimEntryId])
+    })
+
+    it('should return 404 when the entry belongs to a different habit than the one in the URL', async () => {
+      // readEntry is mine, but it is not an entry of Run.
+      await request(app).delete(`/api/habits/${runId}/entries/${readEntryId}`).set(auth(me.token)).expect(404)
+
+      expect(await entryIdsOf(me.token, readId)).toEqual([readEntryId])
+    })
+
+    it('should return 404 for an entry that does not exist', async () => {
+      await request(app).delete(`/api/habits/${runId}/entries/${MISSING_ID}`).set(auth(me.token)).expect(404)
+    })
+
+    it('should return 400 for ids that are not UUIDs', async () => {
+      await request(app).delete(`/api/habits/${runId}/entries/abc`).set(auth(me.token)).expect(400)
+      await request(app).delete(`/api/habits/abc/entries/${runEntryId}`).set(auth(me.token)).expect(400)
+    })
+  })
+})

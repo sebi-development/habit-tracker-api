@@ -67,6 +67,15 @@ export const createTestTag = async (userId: string, name = `Tag ${uniqueSuffix()
   return tag
 }
 
+// One completion of a habit. Pass an ISO string (or Date) to put it on a known day.
+export const createTestEntry = async (habitId: string, completionDate: string | Date = new Date(), note?: string) => {
+  const [entry] = await db
+    .insert(entries)
+    .values({ habitId, completionDate: new Date(completionDate), note })
+    .returning()
+  return entry
+}
+
 // Links a habit to tags the way POST /habits does: one habit_tags row per tag.
 export const addTagsToHabit = async (habitId: string, tagIds: string[]) => {
   await db.insert(habitTags).values(tagIds.map((tagId) => ({ habitId, tagId })))
