@@ -131,6 +131,8 @@ Content-Type: application/json
 
 `frequency` is required and must be exactly `daily`, `weekly` or `monthly` (lowercase). Any other value, including `"Daily"`, returns `400`.
 
+`tagIds` is optional. Every id must be one of **your** tags (see Tags below). An id that doesn't exist, was deleted or belongs to someone else returns `400 One or more tags do not exist`, the same for all three cases.
+
 **Response (201 Created):**
 ```json
 {
@@ -189,6 +191,70 @@ Authorization: Bearer <token>
   "message": "Habit deleted successfully"
 }
 ```
+
+### Tags
+
+Tags belong to the user who created them. Names are unique per user (case-sensitive), so two users can each have a tag called "Health". You can only see and change your own tags.
+
+#### Create Tag
+```http
+POST /tags
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Health",
+  "color": "#00ff99"
+}
+```
+
+`name` is required (1 to 50 characters). `color` is optional, must look like `#rrggbb`, and defaults to `#6b7280`.
+
+**Response (201 Created):**
+```json
+{
+  "message": "Tag created",
+  "tag": {
+    "id": "uuid-here",
+    "name": "Health",
+    "color": "#00ff99",
+    "userId": "user-uuid",
+    "createdAt": "2024-01-01T00:00:00Z",
+    "updatedAt": "2024-01-01T00:00:00Z"
+  }
+}
+```
+
+A name you already use returns `409 Tag name already in use`.
+
+#### List My Tags
+```http
+GET /tags
+Authorization: Bearer <token>
+```
+
+**Response (200 OK):** `{ "tags": [ ... ] }`, sorted by name from A to Z.
+
+#### Update Tag
+```http
+PATCH /tags/:id
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Fitness"
+}
+```
+
+Send `name`, `color` or both; at least one is required. **Response (200 OK):** `{ "message": "Tag updated", "tag": { ... } }`. A tag that doesn't exist or isn't yours returns `404`; a name you already use returns `409`.
+
+#### Delete Tag
+```http
+DELETE /tags/:id
+Authorization: Bearer <token>
+```
+
+**Response: 204 No Content.** Your habits are not deleted, they just lose this tag. A tag that doesn't exist or isn't yours returns `404`.
 
 ### Habit Completion
 

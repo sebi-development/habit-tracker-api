@@ -2,6 +2,7 @@ import express from 'express'
 import authRoutes from './routes/authRoute.ts'
 import userRoutes from './routes/userRoutes.ts'
 import habitRoutes from './routes/habitRoutes.ts'
+import tagRoutes from './routes/tagRoutes.ts'
 import healthRoutes from './routes/healthRoutes.ts'
 import helmet from 'helmet'
 import morgan from 'morgan'
@@ -54,6 +55,7 @@ app.use('/api', apiLimiter)
 app.use('/api/auth', authLimiter, authRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api/habits', habitRoutes)
+app.use('/api/tags', tagRoutes)
 
 // After all routes
 app.use(notFound)

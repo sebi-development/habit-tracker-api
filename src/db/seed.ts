@@ -26,7 +26,7 @@ const seed = async () => {
     }).returning()
 
     console.log('Creating tags...');
-    const [healthTags] = await db.insert(tags).values({ name: 'Health', color: '#f0f0f0' }).returning()
+    const [healthTags] = await db.insert(tags).values({ userId: demoUser.id, name: 'Health', color: '#f0f0f0' }).returning()
 
     console.log('Creating habits...');
     const [exerciseHabit] = await db.insert(habits).values({ userId: demoUser.id, name: 'Exercise', description: 'Daily workout', frequency: 'daily', targetCount: 1 }).returning()

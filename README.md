@@ -23,9 +23,10 @@ The focus of the project is a production-style backend: end-to-end type safety, 
 ## Features
 
 - **Auth:** register and log in with an email or a username. Passwords are hashed with bcrypt, and failed logins return the same error for an unknown user and a wrong password so accounts can't be enumerated.
-- **Habits:** create, list, view, update and delete habits, and log completions against them. Habits belong to a user and can be tagged. Every query is scoped to the authenticated user, so one user can never read or change another's data.
+- **Habits:** create, list, view, update and delete habits, and log completions against them. Habits belong to a user and can be tagged with the user's own tags. Every query is scoped to the authenticated user, so one user can never read or change another's data.
 - **Validation:** every request body and URL parameter is checked with Zod. Unknown fields are stripped, so a client can't set fields such as `userId`.
 - **Error handling:** controllers have no `try/catch`. Express 5 forwards thrown errors to a single handler that maps them to the right status code, including Postgres unique (409) and foreign key (400) violations, and never leaks internals on a 500.
+- **Tags:** every tag belongs to one user, and names are unique per user (two users can both have "Health"). A habit can only use your own tags: a tag id that is unknown, deleted or someone else's gets the same `400`, so tag ids can't be probed.
 - **Safe writes:** multi-table changes (a habit and its tags) run in a transaction.
 - **Privacy:** other users only ever see your `id`, `username` and join date. Email and name are visible to you alone, and the password hash is never selected from the database.
 - **Production hardening:** per-IP rate limits (stricter on `/api/auth`), request size limit, CORS allow-list, graceful shutdown on `SIGTERM`, and a database pool that survives dropped connections.
@@ -41,11 +42,15 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | POST | `/api/auth/register` | no | Create an account, returns the user and a token |
 | POST | `/api/auth/login` | no | Log in with `email` or `username` plus `password` |
 | GET | `/api/habits` | yes | List your habits with their tags. Filter, sort and page through them (see below) |
-| POST | `/api/habits` | yes | Create a habit; `frequency` is `daily`, `weekly` or `monthly`; optional `tagIds` |
+| POST | `/api/habits` | yes | Create a habit; `frequency` is `daily`, `weekly` or `monthly`; optional `tagIds` (your own tags) |
 | GET | `/api/habits/:id` | yes | One habit with its tags and its 30 most recent completions |
-| PATCH | `/api/habits/:id` | yes | Update any habit fields; `tagIds` replaces its tags |
+| PATCH | `/api/habits/:id` | yes | Update any habit fields; `tagIds` replaces its tags (your own tags only) |
 | DELETE | `/api/habits/:id` | yes | Delete a habit and its completions (204) |
 | POST | `/api/habits/:id/complete` | yes | Log a completion; optional `note` and past `completionDate` |
+| GET | `/api/tags` | yes | List your tags, A to Z |
+| POST | `/api/tags` | yes | Create a tag: `name` (unique per user) and optional `color` as `#rrggbb` |
+| PATCH | `/api/tags/:id` | yes | Rename or recolor your tag (409 if you already have that name) |
+| DELETE | `/api/tags/:id` | yes | Delete your tag; habits keep existing, only the link goes (204) |
 | GET | `/api/users` | yes | Browse users (`id`, `username` only), paginated with `limit` and `offset` |
 | GET | `/api/users/:id` | yes | Your full profile for your own id, public fields for anyone else's |
 | PUT | `/api/users/:id` | yes | Update your own profile (403 for anyone else's) |

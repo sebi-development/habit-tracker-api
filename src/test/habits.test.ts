@@ -1,9 +1,7 @@
 import request from "supertest";
 import app from "../server.ts";
 import { addTagsToHabit, cleanupDatabase, createTestHabit, createTestTag, createTestUser } from './setup/dbHelpers.ts'
-import db from "../db/connection.ts";
-import { tags, FREQUENCIES } from "../db/schema.ts";
-import { run } from "node:test";
+import { FREQUENCIES } from "../db/schema.ts";
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -47,7 +45,7 @@ describe('Habit Endpoints', () => {
       //   Read       daily       yes      (none)             me
       //   Run        weekly      yes      Health, Morning    me
       //   Meditate   weekly      no       Morning            me
-      //   Swim       weekly      yes      Health             someone else  <- must never show up
+      //   Swim       weekly      yes      Health (their own) someone else  <- must never show up
       //
       let token: string
       let healthTagId: string
@@ -57,8 +55,9 @@ describe('Habit Endpoints', () => {
         const otherUser = await createTestUser()
         token = me.token
 
-        const healthTag = await createTestTag('Health')
-        const morningTag = await createTestTag('Morning')
+        const healthTag = await createTestTag(me.user.id, 'Health')
+        const morningTag = await createTestTag(me.user.id, 'Morning')
+        const othersHealthTag = await createTestTag(otherUser.user.id, 'Health')
         healthTagId = healthTag.id
 
         await createTestHabit(me.user.id, { name: 'Read', frequency: 'daily' })
@@ -68,7 +67,7 @@ describe('Habit Endpoints', () => {
 
         await addTagsToHabit(runHabit.id, [healthTag.id, morningTag.id])
         await addTagsToHabit(meditateHabit.id, [morningTag.id])
-        await addTagsToHabit(swimHabit.id, [healthTag.id])
+        await addTagsToHabit(swimHabit.id, [othersHealthTag.id])
       })
 
       // The names in a response, sorted, so a test doesn't depend on the default ordering.
@@ -375,8 +374,8 @@ describe('Habit Endpoints', () => {
     })
 
     it('should link a tag only once when it is sent twice', async () => {
-      const { token } = await createTestUser()
-      const [tag] = await db.insert(tags).values({ name: 'Health' }).returning()
+      const { token, user } = await createTestUser()
+      const tag = await createTestTag(user.id, 'Health')
 
       // habit_tags has a unique (habit_id, tag_id) index: a duplicate link would be a 500
       await request(app)
@@ -399,6 +398,25 @@ describe('Habit Endpoints', () => {
         .expect(400)
 
       expect(response.body.error).toBe('One or more tags do not exist')
+    })
+
+    it('should answer a tag that belongs to someone else exactly like one that does not exist', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+      const othersTag = await createTestTag(other.user.id, 'Secret')
+      const body = { name: 'Read', frequency: 'daily' }
+
+      const unknown = await request(app)
+        .post('/api/habits').set(auth(me.token)).send({ ...body, tagIds: [MISSING_ID] }).expect(400)
+      const foreign = await request(app)
+        .post('/api/habits').set(auth(me.token)).send({ ...body, tagIds: [othersTag.id] }).expect(400)
+
+      // Same status AND same body: a client can't tell "not yours" from "doesn't exist".
+      expect(foreign.body).toEqual(unknown.body)
+
+      // And nothing was half-saved: no habit was created.
+      const list = await request(app).get('/api/habits').set(auth(me.token)).expect(200)
+      expect(list.body.habits).toEqual([])
     })
   })
 
@@ -468,6 +486,24 @@ describe('Habit Endpoints', () => {
 
       const response = await request(app).get(`/api/habits/${habit.id}`).set(auth(token)).expect(200)
       expect(response.body.habit.frequency).toBe('daily')
+    })
+
+    it('should reject a tag that belongs to someone else and keep the tags the habit has', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+      const myTag = await createTestTag(me.user.id, 'Health')
+      const othersTag = await createTestTag(other.user.id, 'Secret')
+      const habit = await createTestHabit(me.user.id)
+      await addTagsToHabit(habit.id, [myTag.id])
+
+      await request(app)
+        .patch(`/api/habits/${habit.id}`)
+        .set(auth(me.token))
+        .send({ tagIds: [othersTag.id] })
+        .expect(400)
+
+      const response = await request(app).get(`/api/habits/${habit.id}`).set(auth(me.token)).expect(200)
+      expect(response.body.habit.tags.map((tag: { name: string }) => tag.name)).toEqual(['Health'])
     })
 
     it('should reject an empty body', async () => {

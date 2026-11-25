@@ -5,7 +5,7 @@ import { getPgError, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from '../ut
 const constraintMessages: Record<string, string> = {
   users_email_unique: 'Email already in use',
   users_username_unique: 'Username already in use',
-  tags_name_unique: 'Tag name already in use',
+  tags_user_id_name_idx: 'Tag name already in use',
   habit_tags_tag_id_tags_id_fk: 'One or more tags do not exist',
 }
 

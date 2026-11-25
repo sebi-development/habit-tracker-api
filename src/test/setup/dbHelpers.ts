@@ -61,9 +61,9 @@ export const createTestHabit = async (userId: string, habitData: Partial<NewHabi
   return habit
 }
 
-// Tags are global (no owner), so a name is all it takes. Unique by default: tags.name is unique.
-export const createTestTag = async (name = `Tag ${uniqueSuffix()}`) => {
-  const [tag] = await db.insert(tags).values({ name }).returning()
+// A tag belongs to a user. Names are unique per user, so the default name is unique per call.
+export const createTestTag = async (userId: string, name = `Tag ${uniqueSuffix()}`) => {
+  const [tag] = await db.insert(tags).values({ userId, name }).returning()
   return tag
 }
 

@@ -45,11 +45,16 @@ export const entries = pgTable('entries', {
 
 export const tags = pgTable('tags', {
   id: uuid('id').primaryKey().defaultRandom(),
-  name: varchar('name', { length: 50 }).notNull().unique(),
+  name: varchar('name', { length: 50 }).notNull(),
   color: varchar('color', { length: 7 }).default('#6b7280'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull()
-})
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  userId: uuid('user_id').references(() => users.id, {
+    onDelete: 'cascade'
+  }).notNull()
+}, (table) => [
+  uniqueIndex('tags_user_id_name_idx').on(table.userId, table.name),
+])
 
 export const habitTags = pgTable('habit_tags', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -61,14 +66,13 @@ export const habitTags = pgTable('habit_tags', {
   }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => [
-  // A habit can have a tag only once. As a unique index it also serves every
-  // lookup by habit_id (its first column).
   uniqueIndex('habit_tags_habit_id_tag_id_idx').on(table.habitId, table.tagId),
   index('habit_tags_tag_id_idx').on(table.tagId),
 ])
 
 export const userRelations = relations(users, ({ many }) => ({
   habits: many(habits),
+  tags: many(tags)
 }))
 
 export const habitsRelations = relations(habits, ({ one, many }) => ({
@@ -87,8 +91,9 @@ export const entriesRelations = relations(entries, ({ one }) => ({
   }),
 }))
 
-export const tagsRelations = relations(tags, ({ many }) => ({
+export const tagsRelations = relations(tags, ({ one, many }) => ({
   habitTags: many(habitTags),
+  user: one(users, { fields: [tags.userId], references: [users.id] })
 }))
 
 export const habitTagsRelations = relations(habitTags, ({ one }) => ({

@@ -1,7 +1,7 @@
 import type { Response } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import db from '../db/connection.ts'
-import { habits, habitTags, entries } from '../db/schema.ts'
+import { habits, habitTags, entries, tags } from '../db/schema.ts'
 import type {
   CreateHabitInput,
   UpdateHabitInput,
@@ -9,12 +9,32 @@ import type {
   HabitParams,
   ListHabitsQuery,
 } from '../validation/habits.ts'
-import { and, asc, desc, eq, exists, sql, type AnyColumn } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, inArray, sql, type AnyColumn } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
+import { ownedBy } from '../utils/ownership.ts'
 
 
 const uniqueTagLinks = (habitId: string, tagIds: string[]) =>
   [...new Set(tagIds)].map((tagId) => ({ habitId, tagId }))
+
+// Every tag id a client sends must exist AND belong to this user, otherwise one user could link
+// their habit to another user's tag and read its name and color in the response.
+//
+// One query asks "which of these tags are mine?" and the counts are compared:
+//   asked for 3 distinct ids, found 2 of mine  ->  reject
+// Unknown, deleted and someone else's tags all fail the same way, with the same message as the
+// foreign-key error, so a client can't tell them apart (and can't probe which ids exist).
+const assertOwnTags = async (userId: string, tagIds: string[]) => {
+  // The same id sent twice counts once (uniqueTagLinks does the same when saving the links).
+  const uniqueIds = [...new Set(tagIds)]
+
+  const ownedTags = await db
+    .select({ id: tags.id })
+    .from(tags)
+    .where(and(inArray(tags.id, uniqueIds), eq(tags.userId, userId)))
+
+  if (ownedTags.length !== uniqueIds.length) throw new AppError(400, 'One or more tags do not exist')
+}
 
 // Habits come back from the relational query with `habitTags` join rows; the
 // API exposes them as a plain `tags` array instead.
@@ -25,16 +45,16 @@ const flattenTags = <T extends { habitTags: { tag: unknown }[] }>(
   tags: links.map((link) => link.tag)
 })
 
-// Only match habits the authenticated user owns. For anyone else's habit the
-// query finds nothing, so callers answer 404 and don't reveal it exists.
-const ownedBy = (habitId: string, userId: string) =>
-  and(eq(habits.id, habitId), eq(habits.userId, userId))
+
 
 export const createHabit = async (
   req: AuthenticatedRequest<{}, any, CreateHabitInput>,
   res: Response
 ) => {
   const { tagIds, ...habitData } = req.body
+
+  // Before the transaction: a failed check never starts one, so nothing can be half-saved.
+  if (tagIds && tagIds.length > 0) await assertOwnTags(req.user!.id, tagIds)
 
   const habit = await db.transaction(async (tx) => {
     const [newHabit] = await tx.insert(habits).values({
@@ -63,7 +83,7 @@ export const getUserHabits = async (req: AuthenticatedRequest, res: Response) =>
   const direction = order === 'asc' ? asc : desc
 
   if (cursor) {
-    const bookmark = await db.query.habits.findFirst({ where: ownedBy(cursor, req.user!.id) })
+    const bookmark = await db.query.habits.findFirst({ where: ownedBy(habits, cursor, req.user!.id) })
     if (!bookmark) throw new AppError(400, 'Invalid cursor')
 
     const operator = order === 'asc' ? sql`>` : sql`<`
@@ -120,6 +140,9 @@ export const updateHabit = async (
   const { id } = req.params
   const { tagIds, ...updates } = req.body
 
+  // tagIds: [] means "remove all my tags" and needs no check; inArray can't take an empty list.
+  if (tagIds && tagIds.length > 0) await assertOwnTags(req.user!.id, tagIds)
+
   const habit = await db.transaction(async (tx) => {
     const [updatedHabit] = await tx
       .update(habits)
@@ -127,7 +150,7 @@ export const updateHabit = async (
         ...updates,
         updatedAt: new Date()
       })
-      .where(ownedBy(id, req.user!.id))
+      .where(ownedBy(habits, id, req.user!.id))
       .returning()
 
     // Throwing inside the transaction also rolls it back.
@@ -157,7 +180,7 @@ export const getHabit = async (
   res: Response
 ) => {
   const habit = await db.query.habits.findFirst({
-    where: ownedBy(req.params.id, req.user!.id),
+    where: ownedBy(habits, req.params.id, req.user!.id),
     with: {
       habitTags: { with: { tag: true } },
       // Most recent completions only, so the response stays small
@@ -174,10 +197,9 @@ export const deleteHabit = async (
   req: AuthenticatedRequest<HabitParams>,
   res: Response
 ) => {
-  // habit_tags and entries are removed by the database (ON DELETE CASCADE)
   const [deleted] = await db
     .delete(habits)
-    .where(ownedBy(req.params.id, req.user!.id))
+    .where(ownedBy(habits, req.params.id, req.user!.id))
     .returning({ id: habits.id })
 
   if (!deleted) throw new AppError(404, 'Habit not found')
@@ -192,7 +214,7 @@ export const completeHabit = async (
   const { id } = req.params
 
   const habit = await db.query.habits.findFirst({
-    where: ownedBy(id, req.user!.id),
+    where: ownedBy(habits, id, req.user!.id),
     columns: { id: true }
   })
 

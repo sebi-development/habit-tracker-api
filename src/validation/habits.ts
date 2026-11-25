@@ -19,7 +19,7 @@ export type UpdateHabitInput = z.infer<typeof updateHabitSchema>
 export const habitParamsSchema = z.object({ id: z.uuid('Invalid habit id') })
 export type HabitParams = z.infer<typeof habitParamsSchema>
 
-// POST /habits/:id/complete. The body is optional: no body means "done just now".
+// POST /habits/:id/complete
 export const completeHabitSchema = z.object({
   note: z.string().trim().max(500).optional(),
   completionDate: z.coerce.date()

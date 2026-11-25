@@ -22,6 +22,13 @@
       "when": 1794950383545,
       "tag": "0002_typed_frequency",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795373811672,
+      "tag": "0003_per_user_tags",
+      "breakpoints": true
     }
   ]
 }
