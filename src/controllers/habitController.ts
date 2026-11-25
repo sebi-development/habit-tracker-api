@@ -17,15 +17,7 @@ import { ownedBy } from '../utils/ownership.ts'
 const uniqueTagLinks = (habitId: string, tagIds: string[]) =>
   [...new Set(tagIds)].map((tagId) => ({ habitId, tagId }))
 
-// Every tag id a client sends must exist AND belong to this user, otherwise one user could link
-// their habit to another user's tag and read its name and color in the response.
-//
-// One query asks "which of these tags are mine?" and the counts are compared:
-//   asked for 3 distinct ids, found 2 of mine  ->  reject
-// Unknown, deleted and someone else's tags all fail the same way, with the same message as the
-// foreign-key error, so a client can't tell them apart (and can't probe which ids exist).
 const assertOwnTags = async (userId: string, tagIds: string[]) => {
-  // The same id sent twice counts once (uniqueTagLinks does the same when saving the links).
   const uniqueIds = [...new Set(tagIds)]
 
   const ownedTags = await db
@@ -153,7 +145,6 @@ export const updateHabit = async (
       .where(ownedBy(habits, id, req.user!.id))
       .returning()
 
-    // Throwing inside the transaction also rolls it back.
     if (!updatedHabit) throw new AppError(404, 'Habit not found')
 
     // undefined = leave tags alone, [] = remove all, [...] = replace

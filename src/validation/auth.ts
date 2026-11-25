@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-// Only the fields a client may send; id/timestamps are set by the db.
 export const insertUserSchema = z.object({
   email: z.email().max(255),
   username: z.string().min(3).max(50),
