@@ -7,6 +7,7 @@ import type { EntryParams, ListEntriesQuery } from '../validation/entries.ts'
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
+import { HTTP } from '../utils/httpStatus.ts'
 
 export const listEntries = async (req: AuthenticatedRequest<HabitParams>, res: Response) => {
   const { id } = req.params
@@ -19,7 +20,7 @@ export const listEntries = async (req: AuthenticatedRequest<HabitParams>, res: R
     columns: { id: true },
   })
 
-  if (!habit) throw new AppError(404, 'Habit not found')
+  if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
 
   const conditions = [eq(entries.habitId, id)]
 
@@ -54,7 +55,7 @@ export const deleteEntry = async (req: AuthenticatedRequest<EntryParams>, res: R
     ))
     .returning({ id: entries.id })
 
-  if (!deleted) throw new AppError(404, 'Entry not found')
+  if (!deleted) throw new AppError(HTTP.NOT_FOUND, 'Entry not found')
 
-  res.status(204).send()
+  res.status(HTTP.NO_CONTENT).send()
 }

@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import type { ZodType } from 'zod'
+import { HTTP } from '../utils/httpStatus.ts'
 
 type Source = 'body' | 'params' | 'query'
 
@@ -15,7 +16,7 @@ const validate = (source: Source) => (schema: ZodType) =>
     const result = schema.safeParse(req[source])
 
     if (!result.success) {
-      res.status(400).json({
+      res.status(HTTP.BAD_REQUEST).json({
         error: errorLabels[source],
         details: result.error.issues.map((issue) => ({
           field: issue.path.join('.'),

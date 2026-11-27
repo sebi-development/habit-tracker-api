@@ -6,6 +6,7 @@ import { generateToken } from '../utils/jwt.ts'
 import { comparePasswords, hashPassword } from '../utils/passwords.ts'
 import { AppError } from '../utils/errors.ts'
 import { eq } from 'drizzle-orm'
+import { HTTP } from '../utils/httpStatus.ts'
 
 export const register = async (req: Request<any, any, RegisterInput>, res: Response) => {
   const { email, username, password, firstName, lastName } = req.body
@@ -32,7 +33,7 @@ export const register = async (req: Request<any, any, RegisterInput>, res: Respo
     username: user.username
   })
 
-  res.status(201).json({
+  res.status(HTTP.CREATED).json({
     status: 'success',
     message: 'Registration successful',
     user,
@@ -52,7 +53,7 @@ export const login = async (req: Request<any, any, LoginInput>, res: Response) =
   // Same error for "no such user" and "wrong password", so the response
   // doesn't reveal which emails/usernames exist.
   if (!user || !(await comparePasswords(password, user.password))) {
-    throw new AppError(401, 'Invalid credentials')
+    throw new AppError(HTTP.UNAUTHORIZED, 'Invalid credentials')
   }
 
   const token = await generateToken({

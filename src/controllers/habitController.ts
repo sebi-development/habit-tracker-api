@@ -12,6 +12,7 @@ import type {
 import { and, asc, desc, eq, exists, inArray, sql, type AnyColumn } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
+import { HTTP } from '../utils/httpStatus.ts'
 
 
 const uniqueTagLinks = (habitId: string, tagIds: string[]) =>
@@ -25,7 +26,9 @@ const assertOwnTags = async (userId: string, tagIds: string[]) => {
     .from(tags)
     .where(and(inArray(tags.id, uniqueIds), eq(tags.userId, userId)))
 
-  if (ownedTags.length !== uniqueIds.length) throw new AppError(400, 'One or more tags do not exist')
+  if (ownedTags.length !== uniqueIds.length) {
+    throw new AppError(HTTP.BAD_REQUEST, 'One or more tags do not exist')
+  }
 }
 
 // Habits come back from the relational query with `habitTags` join rows; the
@@ -61,7 +64,7 @@ export const createHabit = async (
     return newHabit
   })
 
-  res.status(201).json({
+  res.status(HTTP.CREATED).json({
     message: 'Habit created',
     habit
   })
@@ -76,7 +79,7 @@ export const getUserHabits = async (req: AuthenticatedRequest, res: Response) =>
 
   if (cursor) {
     const bookmark = await db.query.habits.findFirst({ where: ownedBy(habits, cursor, req.user!.id) })
-    if (!bookmark) throw new AppError(400, 'Invalid cursor')
+    if (!bookmark) throw new AppError(HTTP.BAD_REQUEST, 'Invalid cursor')
 
     const operator = order === 'asc' ? sql`>` : sql`<`
     conditions.push(sql`
@@ -145,7 +148,7 @@ export const updateHabit = async (
       .where(ownedBy(habits, id, req.user!.id))
       .returning()
 
-    if (!updatedHabit) throw new AppError(404, 'Habit not found')
+    if (!updatedHabit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
 
     // undefined = leave tags alone, [] = remove all, [...] = replace
     if (tagIds !== undefined) {
@@ -179,7 +182,7 @@ export const getHabit = async (
     }
   })
 
-  if (!habit) throw new AppError(404, 'Habit not found')
+  if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
 
   res.json({ habit: flattenTags(habit) })
 }
@@ -193,9 +196,9 @@ export const deleteHabit = async (
     .where(ownedBy(habits, req.params.id, req.user!.id))
     .returning({ id: habits.id })
 
-  if (!deleted) throw new AppError(404, 'Habit not found')
+  if (!deleted) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
 
-  res.status(204).send()
+  res.status(HTTP.NO_CONTENT).send()
 }
 
 export const completeHabit = async (
@@ -209,14 +212,14 @@ export const completeHabit = async (
     columns: { id: true }
   })
 
-  if (!habit) throw new AppError(404, 'Habit not found')
+  if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
 
   const [entry] = await db
     .insert(entries)
     .values({ ...req.body, habitId: id })
     .returning()
 
-  res.status(201).json({
+  res.status(HTTP.CREATED).json({
     message: 'Habit completed',
     entry
   })

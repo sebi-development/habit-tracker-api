@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { verifyToken, type JwtPayload } from '../utils/jwt.ts'
 import { AppError } from '../utils/errors.ts'
+import { HTTP } from '../utils/httpStatus.ts'
 
 // Same generics as express's Request, so controllers can type params and body:
 // AuthenticatedRequest<HabitParams, any, UpdateHabitInput>
@@ -16,10 +17,10 @@ export interface AuthenticatedRequest<
 export const authenticateToken = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   const token = req.headers.authorization?.split(' ').at(1)
 
-  if (!token) throw new AppError(401, 'Missing token')
+  if (!token) throw new AppError(HTTP.UNAUTHORIZED, 'Missing token')
 
   req.user = await verifyToken(token).catch(() => {
-    throw new AppError(403, 'Forbidden')
+    throw new AppError(HTTP.FORBIDDEN, 'Forbidden')
   })
   next()
 }

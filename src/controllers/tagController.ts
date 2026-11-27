@@ -6,6 +6,7 @@ import type { CreateTagInput, TagParams, UpdateTagInput } from '../validation/ta
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { ownedBy } from '../utils/ownership.ts'
 import { AppError } from '../utils/errors.ts'
+import { HTTP } from '../utils/httpStatus.ts'
 
 export const createTag = async (
   req: AuthenticatedRequest<{}, any, CreateTagInput>,
@@ -15,7 +16,7 @@ export const createTag = async (
   // unique violation, which the error handler turns into 409.
   const [tag] = await db.insert(tags).values({ ...req.body, userId: req.user!.id }).returning()
 
-  res.status(201).json({
+  res.status(HTTP.CREATED).json({
     message: 'Tag created',
     tag
   })
@@ -34,9 +35,9 @@ export const listTags = async (req: AuthenticatedRequest, res: Response) => {
 export const deleteTag = async (req: AuthenticatedRequest<TagParams>, res: Response): Promise<void> => {
   const [deletedTag] = await db.delete(tags).where(ownedBy(tags, req.params.id, req.user!.id)).returning({ id: tags.id })
 
-  if (!deletedTag) throw new AppError(404, 'Tag not found')
+  if (!deletedTag) throw new AppError(HTTP.NOT_FOUND, 'Tag not found')
 
-  res.status(204).send()
+  res.status(HTTP.NO_CONTENT).send()
 }
 
 export const updateTag = async (req: AuthenticatedRequest<TagParams, any, UpdateTagInput>, res: Response) => {
@@ -48,7 +49,7 @@ export const updateTag = async (req: AuthenticatedRequest<TagParams, any, Update
     .where(ownedBy(tags, id, req.user!.id))
     .returning()
 
-  if (!updatedTag) throw new AppError(404, 'Tag not found')
+  if (!updatedTag) throw new AppError(HTTP.NOT_FOUND, 'Tag not found')
 
   res.json({ message: 'Tag updated', tag: updatedTag })
 }

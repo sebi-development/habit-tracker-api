@@ -5,6 +5,7 @@ import { users } from '../db/schema.ts'
 import type { ListUsersQuery, UpdateUserInput, UserParams } from '../validation/users.ts'
 import { count, eq } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
+import { HTTP } from '../utils/httpStatus.ts'
 
 // What anyone logged in may see about a user.
 const publicColumns = {
@@ -50,7 +51,7 @@ export const getUser = async (
     .from(users)
     .where(eq(users.id, id))
 
-  if (!user) throw new AppError(404, 'User not found')
+  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
 
   res.json({ user })
 }
@@ -62,7 +63,7 @@ export const updateUser = async (
   const { id } = req.params
 
   if (id !== req.user!.id) {
-    throw new AppError(403, 'You can only update your own profile')
+    throw new AppError(HTTP.FORBIDDEN, 'You can only update your own profile')
   }
 
   // Taken email/username (unique violation) becomes a 409 in errorHandler.
@@ -73,7 +74,7 @@ export const updateUser = async (
     .returning(profileColumns)
 
   // The token can outlive the account
-  if (!user) throw new AppError(404, 'User not found')
+  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
 
   res.json({
     message: 'Profile updated',

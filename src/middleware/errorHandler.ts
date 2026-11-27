@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express'
 import { AppError } from '../utils/errors.ts'
 import { getPgError, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from '../utils/dbErrors.ts'
+import { HTTP } from '../utils/httpStatus.ts'
 
 const constraintMessages: Record<string, string> = {
   users_email_unique: 'Email already in use',
@@ -10,7 +11,7 @@ const constraintMessages: Record<string, string> = {
 }
 
 export const notFound: RequestHandler = (req, res) => {
-  res.status(404).json({ error: `Route ${req.method} ${req.originalUrl} not found` })
+  res.status(HTTP.NOT_FOUND).json({ error: `Route ${req.method} ${req.originalUrl} not found` })
 }
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
@@ -27,13 +28,15 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
   const pg = getPgError(err)
   if (pg?.code === PG_UNIQUE_VIOLATION) {
-    return send(409, constraintMessages[pg.constraint ?? ''] ?? 'Resource already exists')
+    const message = constraintMessages[pg.constraint ?? ''] ?? 'Resource already exists'
+    return send(HTTP.CONFLICT, message)
   }
   if (pg?.code === PG_FOREIGN_KEY_VIOLATION) {
-    return send(400, constraintMessages[pg.constraint ?? ''] ?? 'Referenced resource does not exist')
+    const message = constraintMessages[pg.constraint ?? ''] ?? 'Referenced resource does not exist'
+    return send(HTTP.BAD_REQUEST, message)
   }
 
   // Unexpected: log everything, tell the client nothing internal.
   console.error(`${req.method} ${req.originalUrl} failed:`, err)
-  send(500, 'Internal server error')
+  send(HTTP.INTERNAL_SERVER_ERROR, 'Internal server error')
 }

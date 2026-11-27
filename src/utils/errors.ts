@@ -1,9 +1,11 @@
+import type { HttpStatus } from './httpStatus.ts'
+
 // Throw this anywhere in a request (controller, middleware, transaction) for an
 // expected failure; the global errorHandler turns it into a JSON response.
 export class AppError extends Error {
-  readonly statusCode: number
+  readonly statusCode: HttpStatus
 
-  constructor(statusCode: number, message: string) {
+  constructor(statusCode: HttpStatus, message: string) {
     super(message)
     this.name = 'AppError'
     this.statusCode = statusCode
