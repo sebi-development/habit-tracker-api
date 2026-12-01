@@ -20,6 +20,7 @@ const profileColumns = {
   email: users.email,
   firstName: users.firstName,
   lastName: users.lastName,
+  timezone: users.timezone,
   updatedAt: users.updatedAt,
 } as const
 

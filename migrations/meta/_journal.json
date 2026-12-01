@@ -29,6 +29,20 @@
       "when": 1795373811672,
       "tag": "0003_per_user_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795691919557,
+      "tag": "0004_timestamptz",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795810911771,
+      "tag": "0005_user_timezone",
+      "breakpoints": true
     }
   ]
 }

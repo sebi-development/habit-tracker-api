@@ -12,13 +12,25 @@ describe('Authentication Endpoints', () => {
       const userData = {
         email: 'testemail@test.com',
         username: 'testuser',
-        password: 'test1234'
+        password: 'test1234',
+        timezone: 'europe/bratislava'
       }
       const response = await request(app).post('/api/auth/register').send(userData).expect(201)
 
       expect(response.body).toHaveProperty('user')
       expect(response.body).toHaveProperty('token')
       expect(response.body.user).not.toHaveProperty('password')
+      // saved (it comes back from the database) in its canonical spelling
+      expect(response.body.user.timezone).toBe('Europe/Bratislava')
+    })
+
+    it('should require a timezone', async () => {
+      const response = await request(app)
+        .post('/api/auth/register')
+        .send({ email: 'testemail@test.com', username: 'testuser', password: 'test1234' })
+        .expect(400)
+
+      expect(response.body.details).toMatchObject([{ field: 'timezone' }])
     })
 
     it('should reject a duplicate email with 409', async () => {
@@ -26,7 +38,7 @@ describe('Authentication Endpoints', () => {
 
       const response = await request(app)
         .post('/api/auth/register')
-        .send({ email: user.email, username: 'someone-else', password: 'test1234' })
+        .send({ email: user.email, username: 'someone-else', password: 'test1234', timezone: 'UTC' })
         .expect(409)
 
       expect(response.body.error).toBe('Email already in use')
@@ -35,10 +47,10 @@ describe('Authentication Endpoints', () => {
     it('should reject invalid data with 400', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send({ email: 'not-an-email', username: 'a', password: 'short' })
+        .send({ email: 'not-an-email', username: 'a', password: 'short', timezone: 'Mars/Phobos' })
         .expect(400)
 
-      expect(response.body.details).toHaveLength(3)
+      expect(response.body.details).toHaveLength(4)
     })
   })
 

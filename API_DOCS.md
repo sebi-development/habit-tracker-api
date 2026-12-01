@@ -25,18 +25,26 @@ Content-Type: application/json
   "username": "johndoe",
   "password": "securePassword123",
   "firstName": "John",
-  "lastName": "Doe"
+  "lastName": "Doe",
+  "timezone": "Europe/Bratislava"
 }
 ```
+
+`timezone` is required: an IANA name such as `Europe/Bratislava` or `UTC`. The case is corrected (`europe/bratislava` is saved as `Europe/Bratislava`); an unknown name is a 400. `firstName` and `lastName` are optional.
 
 **Response (201 Created):**
 ```json
 {
-  "message": "User registered successfully",
+  "status": "success",
+  "message": "Registration successful",
   "user": {
     "id": "uuid-here",
     "email": "user@example.com",
-    "username": "johndoe"
+    "username": "johndoe",
+    "firstName": "John",
+    "lastName": "Doe",
+    "timezone": "Europe/Bratislava",
+    "createdAt": "2024-01-01T00:00:00Z"
   },
   "token": "jwt-token-here"
 }
@@ -352,7 +360,7 @@ Authorization: Bearer <token>
 
 #### Get User Profile
 ```http
-GET /users/profile
+GET /users/:id
 Authorization: Bearer <token>
 ```
 
@@ -365,33 +373,41 @@ Authorization: Bearer <token>
     "username": "johndoe",
     "firstName": "John",
     "lastName": "Doe",
-    "createdAt": "2024-01-01T00:00:00Z"
+    "timezone": "Europe/Bratislava",
+    "createdAt": "2024-01-01T00:00:00Z",
+    "updatedAt": "2024-01-01T00:00:00Z"
   }
 }
 ```
 
+For your own id you get the full profile above. For anyone else's you get only `id`, `username` and `createdAt`.
+
 #### Update User Profile
 ```http
-PUT /users/profile
+PUT /users/:id
 Authorization: Bearer <token>
 Content-Type: application/json
 
 {
   "firstName": "Jane",
-  "lastName": "Smith"
+  "lastName": "Smith",
+  "timezone": "America/Los_Angeles"
 }
 ```
+
+Every field is optional, but send at least one. You can only update your own profile (403 otherwise).
 
 **Response (200 OK):**
 ```json
 {
-  "message": "Profile updated successfully",
+  "message": "Profile updated",
   "user": {
     "id": "uuid-here",
     "email": "user@example.com",
     "username": "johndoe",
     "firstName": "Jane",
-    "lastName": "Smith"
+    "lastName": "Smith",
+    "timezone": "America/Los_Angeles"
   }
 }
 ```
@@ -471,7 +487,8 @@ curl -X POST http://localhost:3000/api/auth/register \
     "username": "testuser",
     "password": "Test123!",
     "firstName": "Test",
-    "lastName": "User"
+    "lastName": "User",
+    "timezone": "Europe/Bratislava"
   }'
 ```
 

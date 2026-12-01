@@ -13,8 +13,9 @@ export const users = pgTable('users', {
   password: varchar('password', { length: 255 }).notNull(),
   firstName: varchar('first_name', { length: 50 }),
   lastName: varchar('last_name', { length: 50 }),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull()
+  timezone: varchar('timezone', {length: 64}).default('UTC').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 })
 
 export const habits = pgTable('habits', {
@@ -25,8 +26,8 @@ export const habits = pgTable('habits', {
   frequency: frequencyEnum('frequency').notNull(),
   targetCount: integer('target_count').default(1),
   isActive: boolean('is_active').default(true).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull()
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 }, (table) => [
   index('habits_user_id_created_at_idx').on(table.userId, table.createdAt.desc().nullsFirst()),
 ])
@@ -36,9 +37,9 @@ export const entries = pgTable('entries', {
   habitId: uuid('habit_id').references(() => habits.id, {
     onDelete: 'cascade'
   }).notNull(),
-  completionDate: timestamp('completion_date').defaultNow().notNull(),
+  completionDate: timestamp('completion_date', { withTimezone: true }).defaultNow().notNull(),
   note: text('note'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index('entries_habit_id_completion_date_idx').on(table.habitId, table.completionDate.desc().nullsFirst()),
 ])
@@ -47,8 +48,8 @@ export const tags = pgTable('tags', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: varchar('name', { length: 50 }).notNull(),
   color: varchar('color', { length: 7 }).default('#6b7280'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   userId: uuid('user_id').references(() => users.id, {
     onDelete: 'cascade'
   }).notNull()
@@ -64,7 +65,7 @@ export const habitTags = pgTable('habit_tags', {
   tagId: uuid('tag_id').references(() => tags.id, {
     onDelete: 'cascade'
   }).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('habit_tags_habit_id_tag_id_idx').on(table.habitId, table.tagId),
   index('habit_tags_tag_id_idx').on(table.tagId),

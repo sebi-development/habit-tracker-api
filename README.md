@@ -88,7 +88,7 @@ Try it against the live API (replace the URL with `http://localhost:3000` to run
 # Register
 curl -X POST https://habit-api-6lqk.onrender.com/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email":"me@example.com","username":"me","password":"supersecret1"}'
+  -d '{"email":"me@example.com","username":"me","password":"supersecret1","timezone":"Europe/Bratislava"}'
 
 # Create a habit (use the token from the response above)
 curl -X POST https://habit-api-6lqk.onrender.com/api/habits \

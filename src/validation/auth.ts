@@ -1,4 +1,12 @@
 import { z } from 'zod'
+import { canonicalTimeZone } from '../utils/timezones.ts'
+
+// An IANA timezone name such as 'Europe/Bratislava'. Stored in its canonical spelling.
+export const timezoneSchema = z
+  .string()
+  .trim()
+  .refine((value) => canonicalTimeZone(value) !== undefined, 'Unknown timezone, use an IANA name like Europe/Bratislava')
+  .transform((value) => canonicalTimeZone(value)!)
 
 export const insertUserSchema = z.object({
   email: z.email().max(255),
@@ -6,6 +14,7 @@ export const insertUserSchema = z.object({
   password: z.string().min(8).max(72),
   firstName: z.string().max(50).optional(),
   lastName: z.string().max(50).optional(),
+  timezone: timezoneSchema,
 })
 export type RegisterInput = z.infer<typeof insertUserSchema>
 

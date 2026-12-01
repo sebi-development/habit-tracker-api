@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm'
 import { HTTP } from '../utils/httpStatus.ts'
 
 export const register = async (req: Request<any, any, RegisterInput>, res: Response) => {
-  const { email, username, password, firstName, lastName } = req.body
+  const { email, username, password, firstName, lastName, timezone } = req.body
   const hashedPassword = await hashPassword(password)
 
   const [user] = await db.insert(users).values({
@@ -17,6 +17,7 @@ export const register = async (req: Request<any, any, RegisterInput>, res: Respo
     username,
     firstName,
     lastName,
+    timezone,
     password: hashedPassword
   }).returning({
     id: users.id,
@@ -24,6 +25,7 @@ export const register = async (req: Request<any, any, RegisterInput>, res: Respo
     username: users.username,
     firstName: users.firstName,
     lastName: users.lastName,
+    timezone: users.timezone,
     createdAt: users.createdAt
   })
 

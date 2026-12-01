@@ -62,6 +62,7 @@ describe('User Endpoints', () => {
         .expect(200)
 
       expect(response.body.user.email).toBe(me.user.email)
+      expect(response.body.user.timezone).toBe('UTC')
       expect(response.body.user).not.toHaveProperty('password')
     })
 
@@ -97,6 +98,22 @@ describe('User Endpoints', () => {
 
       expect(response.body.user).toMatchObject({ firstName: 'Renamed', username: 'renamed-user' })
       expect(response.body.user).not.toHaveProperty('password')
+    })
+
+    it('should change the timezone, and reject an unknown one', async () => {
+      const me = await createTestUser()
+      const update = (timezone: string) => request(app)
+        .put(`/api/users/${me.user.id}`)
+        .set(auth(me.token))
+        .send({ timezone })
+
+      const changed = await update('america/los_angeles').expect(200)
+      expect(changed.body.user.timezone).toBe('America/Los_Angeles')
+
+      await update('Mars/Phobos').expect(400)
+
+      const profile = await request(app).get(`/api/users/${me.user.id}`).set(auth(me.token)).expect(200)
+      expect(profile.body.user.timezone).toBe('America/Los_Angeles')
     })
 
     it('should ignore a password sent in the body', async () => {
