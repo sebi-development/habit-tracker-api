@@ -35,3 +35,16 @@ export const addPeriods = (start: Date, frequency: Frequency, count: number, tim
   // start at 01:00, so the result has to be snapped back to the real start of its period.
   return startOfPeriod(shift(start, count, options), frequency, timeZone)
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const TYPICAL_LENGTH_MS: Record<Frequency, number> = { daily: DAY_MS, weekly: 7 * DAY_MS, monthly: 30 * DAY_MS }
+
+// Was at least one whole period skipped between these two period starts (in milliseconds)?
+// Compares the distance with 1.5 typical periods, so no timezone math is needed. Daylight saving
+// and month lengths change the distance, but never enough to cross that line:
+//            next to each other    limit       one skipped
+//   daily    23 to 25 hours        36 hours    47+ hours
+//   weekly   7 days (+-1 hour)     10.5 days   14 days (+-1 hour)
+//   monthly  28 to 31 days         45 days     59+ days
+export const skippedPeriodBetween = (olderStart: number, newerStart: number, frequency: Frequency): boolean =>
+  newerStart - olderStart > 1.5 * TYPICAL_LENGTH_MS[frequency]

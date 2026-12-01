@@ -1,4 +1,4 @@
-import { addPeriods, startOfPeriod } from '../../utils/periods.ts'
+import { addPeriods, skippedPeriodBetween, startOfPeriod } from '../../utils/periods.ts'
 
 // No HTTP and no database here: plain functions, plain dates.
 const utc = (iso: string) => new Date(iso)
@@ -58,5 +58,25 @@ describe('addPeriods', () => {
     ['forward from a day that starts at 01:00', '2026-09-06T04:00:00.000Z', 'daily', 1, 'America/Santiago', '2026-09-07T03:00:00.000Z'],
   ] as const)('%s', (_description, start, frequency, count, timeZone, expected) => {
     expect(addPeriods(utc(start), frequency, count, timeZone).toISOString()).toBe(expected)
+  })
+})
+
+describe('skippedPeriodBetween', () => {
+  // Walks through 2024 to 2027: leap day, every month length, every clock change.
+  it.each(
+    (['daily', 'weekly', 'monthly'] as const).flatMap((frequency) =>
+      ['UTC', BA, 'America/Santiago', 'Australia/Lord_Howe'].map((timeZone) => [frequency, timeZone] as const))
+  )('tells neighbours from gaps: %s in %s', (frequency, timeZone) => {
+    const end = Date.UTC(2028, 0, 1)
+    const starts = [startOfPeriod(utc('2024-01-01T12:00:00Z'), frequency, timeZone)]
+    while (+starts.at(-1)! < end) starts.push(addPeriods(starts.at(-1)!, frequency, 1, timeZone))
+
+    const wrong = starts.filter((start, i) =>
+      skippedPeriodBetween(+start, +start, frequency) ||
+      (i >= 1 && skippedPeriodBetween(+starts[i - 1], +start, frequency)) ||
+      (i >= 2 && !skippedPeriodBetween(+starts[i - 2], +start, frequency)))
+
+    expect(starts.length).toBeGreaterThan(40)
+    expect(wrong).toEqual([])
   })
 })
