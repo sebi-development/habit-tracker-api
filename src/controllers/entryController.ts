@@ -13,8 +13,6 @@ export const listEntries = async (req: AuthenticatedRequest<HabitParams>, res: R
   const { id } = req.params
   const { from, to, limit } = req.query as unknown as ListEntriesQuery
 
-  // Entries have no userId: they belong to a habit, and the habit to a user. So first check the
-  // habit is mine. For someone else's habit, or one that doesn't exist, the answer is the same 404.
   const habit = await db.query.habits.findFirst({
     where: ownedBy(habits, id, req.user!.id),
     columns: { id: true },

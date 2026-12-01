@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { canonicalTimeZone } from '../utils/timezones.ts'
 
-// An IANA timezone name such as 'Europe/Bratislava'. Stored in its canonical spelling.
 export const timezoneSchema = z
   .string()
   .trim()
@@ -24,4 +23,3 @@ export const loginSchema = z.union([
   z.object({ username: z.string().min(1, 'Username is required'), password }),
 ])
 export type LoginInput = z.infer<typeof loginSchema>
-// = { email: string; password: string } | { username: string; password: string }
