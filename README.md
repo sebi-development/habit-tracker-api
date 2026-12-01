@@ -139,7 +139,9 @@ Variables are validated with Zod at startup, so the app refuses to boot with a c
 | `pnpm dev` | Start with auto-reload |
 | `pnpm start` | Start for production |
 | `pnpm typecheck` | Type-check the whole project |
-| `pnpm test` | Run the test suite |
+| `pnpm test` | Run the whole test suite |
+| `pnpm test tags` | Run only the test files whose path contains `tags` (several names allowed) |
+| `pnpm test:unit` | Run only the unit tests (no database) |
 | `pnpm test:coverage` | Run the tests with a coverage report |
 | `pnpm db:generate` | Generate a SQL migration from schema changes |
 | `pnpm db:migrate` | Apply migrations (use this in production) |
@@ -156,7 +158,9 @@ cp .env.example .env.test   # point DATABASE_URL at a separate, disposable datab
 pnpm test
 ```
 
-`pnpm test` always runs with `APP_STAGE=test`, so it loads `.env.test` and never touches your development data. Before the run, a global setup rebuilds the schema in the test database, and it refuses to run if the stage isn't `test`, because it drops every table. After the run it drops them again.
+Unit tests live in `src/test/unit` and need no database; everything else in `src/test` is an integration test.
+
+`pnpm test` always runs with `APP_STAGE=test`, so it loads `.env.test` and never touches your development data. Before any integration test runs, a global setup rebuilds the schema in the test database, and it refuses to run if the stage isn't `test`, because it drops every table. After the run it drops them again.
 
 ## Deploying to Render
 

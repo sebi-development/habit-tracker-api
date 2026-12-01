@@ -17,6 +17,7 @@
     "db:seed": "node src/db/seed.ts",
     "typecheck": "tsc --noEmit",
     "test": "cross-env APP_STAGE=test vitest run",
+    "test:unit": "cross-env APP_STAGE=test vitest run --project unit",
     "test:watch": "cross-env APP_STAGE=test vitest",
     "test:coverage": "cross-env APP_STAGE=test vitest run --coverage"
   },
