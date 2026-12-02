@@ -10,6 +10,7 @@ import {
   updateHabit
 } from "../controllers/habitController.ts";
 import { deleteEntry, listEntries } from "../controllers/entryController.ts";
+import { getHabitStats } from "../controllers/statsController.ts";
 import {
   completeHabitSchema,
   createHabitSchema,
@@ -29,6 +30,8 @@ router.post('/', validateBody(createHabitSchema), createHabit)
 router.get('/:id', validateParams(habitParamsSchema), getHabit)
 router.patch('/:id', validateParams(habitParamsSchema), validateBody(updateHabitSchema), updateHabit)
 router.delete('/:id', validateParams(habitParamsSchema), deleteHabit)
+
+router.get('/:id/stats', validateParams(habitParamsSchema), getHabitStats)
 
 router.get('/:id/entries', validateParams(habitParamsSchema), validateQuery(listEntriesQuerySchema), listEntries)
 router.delete('/:id/entries/:entryId', validateParams(entryParamsSchema), deleteEntry)

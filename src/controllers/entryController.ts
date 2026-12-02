@@ -5,20 +5,29 @@ import { entries, habits } from '../db/schema.ts'
 import type { HabitParams } from '../validation/habits.ts'
 import type { EntryParams, ListEntriesQuery } from '../validation/entries.ts'
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm'
+import { parseInstant } from '../utils/dates.ts'
 import { AppError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
 import { HTTP } from '../utils/httpStatus.ts'
 
 export const listEntries = async (req: AuthenticatedRequest<HabitParams>, res: Response) => {
   const { id } = req.params
-  const { from, to, limit } = req.query as unknown as ListEntriesQuery
+  const { limit, ...range } = req.query as unknown as ListEntriesQuery
 
   const habit = await db.query.habits.findFirst({
     where: ownedBy(habits, id, req.user!.id),
     columns: { id: true },
+    with: { user: { columns: { timezone: true } } },
   })
 
   if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+
+  // A date without a time means midnight in the user's timezone.
+  const { timezone } = habit.user
+  const from = range.from && parseInstant(range.from, timezone)
+  const to = range.to && parseInstant(range.to, timezone)
+
+  if (from && to && from > to) throw new AppError(HTTP.BAD_REQUEST, 'from must not be after to')
 
   const conditions = [eq(entries.habitId, id)]
 

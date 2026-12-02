@@ -306,11 +306,13 @@ All query parameters are optional:
 
 | Parameter | Values | Default | Description |
 | --- | --- | --- | --- |
-| `from` | a date or timestamp | | Only completions on or after this moment (**inclusive**) |
-| `to` | a date or timestamp | | Only completions before this moment (**exclusive**) |
+| `from` | a date or timestamp | | Only completions on or after this point (**inclusive**) |
+| `to` | a date or timestamp | | Only completions before this point (**exclusive**) |
 | `limit` | 1 to 100 | `30` | Maximum number of completions |
 
-The range is half-open, so `from=2026-11-01&to=2026-12-01` is exactly November: a completion at midnight on December 1st is not included, and the next month's range starts right where this one ends. A `from` that is after `to`, or a value that isn't a date, returns `400`.
+A plain date such as `2026-11-01` means midnight **in your timezone** (the one on your profile). A timestamp is used exactly as sent; it needs seconds and an offset, such as `2026-11-01T00:00:00Z` or `2026-11-01T00:00:00+01:00`. In a URL, write the `+` as `%2B`.
+
+The range is half-open, so `from=2026-11-01&to=2026-12-01` is exactly November: a completion at midnight on December 1st is not included, and the next month's range starts right where this one ends. A `from` that is after `to`, or a value that isn't a valid date or timestamp, returns `400`.
 
 **Response (200 OK):**
 ```json
@@ -339,7 +341,7 @@ Authorization: Bearer <token>
 
 ### Habit Statistics
 
-#### Get Habit Stats (Data Aggregation Endpoint)
+#### Get Habit Stats
 ```http
 GET /habits/:id/stats
 Authorization: Bearer <token>
@@ -348,13 +350,21 @@ Authorization: Bearer <token>
 **Response (200 OK):**
 ```json
 {
-  "name": "Exercise",
-  "current_streak": 7,
-  "longest_streak": 21,
-  "total_completions": 45,
-  "completion_percentage": 75.5
+  "stats": {
+    "currentStreak": 7,
+    "longestStreak": 21,
+    "completionsThisPeriod": 1,
+    "totalCompletions": 45,
+    "lastCompletedAt": "2026-11-18T12:00:00.000Z"
+  }
 }
 ```
+
+- A **period** is a day, a Monday-to-Sunday week or a calendar month, depending on the habit's `frequency`. It follows the timezone on your profile.
+- A period is **done** when it has at least `targetCount` completions. A **streak** is a run of done periods in a row.
+- The current period doesn't break a streak while it isn't done yet.
+- Changing your timezone or the habit's `frequency` or `targetCount` recalculates the whole history.
+- `lastCompletedAt` is `null` if there are no completions. A habit that doesn't exist or isn't yours returns `404 Habit not found`.
 
 ### User Management
 

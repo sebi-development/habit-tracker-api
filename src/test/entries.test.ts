@@ -72,6 +72,24 @@ describe('Entry Endpoints', () => {
       expect(datesOf(response)).toEqual([dates[3], dates[2], dates[1]])
     })
 
+    it('should read dates in the user\'s timezone, and exact timestamps as sent', async () => {
+      const me = await createTestUser({ timezone: 'Europe/Bratislava' })
+      const habit = await createTestHabit(me.user.id)
+      const [october, november, december] = [
+        '2026-10-31T22:59:59.000Z', // one second before November starts in Bratislava
+        '2026-10-31T23:00:00.000Z', // November 1st, 00:00 in Bratislava
+        '2026-11-30T23:00:00.000Z', // December 1st, 00:00 in Bratislava
+      ]
+      for (const date of [october, november, december]) await createTestEntry(habit.id, date)
+
+      const list = async (query: Record<string, string>) =>
+        datesOf(await request(app).get(`/api/habits/${habit.id}/entries`).query(query).set(auth(me.token)).expect(200))
+
+      expect(await list({ from: '2026-11-01', to: '2026-12-01' })).toEqual([november])
+      expect(await list({ from: '2026-11-01T00:00:00Z' })).toEqual([december])
+      expect(await list({ to: '2026-11-01T00:00:00+01:00' })).toEqual([october])
+    })
+
     it('should return only the newest entries when limit is smaller', async () => {
       const response = await request(app).get(`/api/habits/${runId}/entries?limit=2`).set(auth(token)).expect(200)
 
@@ -101,6 +119,8 @@ describe('Entry Endpoints', () => {
       'from=2026-12-01&to=2026-11-01',
       'from=yesterday',
       'to=not-a-date',
+      'from=2026-02-30',
+      'from=2026-11-01T00:00:00',
       'limit=0',
       'limit=101',
       'limit=abc',
