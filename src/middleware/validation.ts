@@ -10,7 +10,6 @@ const errorLabels: Record<Source, string> = {
   query: 'Invalid query params',
 }
 
-// safeParse returns a result instead of throwing, so no try/catch needed.
 const validate = (source: Source) => (schema: ZodType) =>
   (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req[source])
