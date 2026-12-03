@@ -23,12 +23,14 @@ Content-Type: application/json
 {
   "email": "user@example.com",
   "username": "johndoe",
-  "password": "securePassword123",
+  "password": "securePassword123!",
   "firstName": "John",
   "lastName": "Doe",
   "timezone": "Europe/Bratislava"
 }
 ```
+
+`password` needs at least 8 characters, an uppercase letter and a symbol (at most 72 bytes; letters such as `ž` count as 2). Each missing rule is reported separately in `details`.
 
 `timezone` is required: an IANA name such as `Europe/Bratislava` or `UTC`. The case is corrected (`europe/bratislava` is saved as `Europe/Bratislava`); an unknown name is a 400. `firstName` and `lastName` are optional.
 
@@ -424,22 +426,17 @@ Every field is optional, but send at least one. You can only update your own pro
 
 #### Change Password
 ```http
-PUT /users/password
+PUT /auth/password
 Authorization: Bearer <token>
 Content-Type: application/json
 
 {
-  "currentPassword": "oldPassword123",
-  "newPassword": "newSecurePassword456"
+  "currentPassword": "OldPassword123!",
+  "newPassword": "NewPassword456!"
 }
 ```
 
-**Response (200 OK):**
-```json
-{
-  "message": "Password changed successfully"
-}
-```
+**Response: 204 No Content.** `newPassword` follows the same rules as at registration and must differ from the current one. A wrong `currentPassword` returns `400 Current password is incorrect`. Tokens issued before the change stay valid until they expire. This route shares the stricter rate limit of the other `/auth` routes.
 
 ## Error Responses
 

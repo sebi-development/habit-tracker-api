@@ -41,6 +41,7 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | GET | `/health/ready` | no | Readiness check: 200 if the database is reachable, 503 if not |
 | POST | `/api/auth/register` | no | Create an account, returns the user and a token |
 | POST | `/api/auth/login` | no | Log in with `email` or `username` plus `password` |
+| PUT | `/api/auth/password` | yes | Change your password with `currentPassword` and `newPassword` (204) |
 | GET | `/api/habits` | yes | List your habits with their tags. Filter, sort and page through them (see below) |
 | POST | `/api/habits` | yes | Create a habit; `frequency` is `daily`, `weekly` or `monthly`; optional `tagIds` (your own tags) |
 | GET | `/api/habits/:id` | yes | One habit with its tags and its 30 most recent completions |
@@ -89,7 +90,7 @@ Try it against the live API (replace the URL with `http://localhost:3000` to run
 # Register
 curl -X POST https://habit-api-6lqk.onrender.com/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email":"me@example.com","username":"me","password":"supersecret1","timezone":"Europe/Bratislava"}'
+  -d '{"email":"me@example.com","username":"me","password":"Supersecret1!","timezone":"Europe/Bratislava"}'
 
 # Create a habit (use the token from the response above)
 curl -X POST https://habit-api-6lqk.onrender.com/api/habits \

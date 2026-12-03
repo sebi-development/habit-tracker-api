@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express'
 import db from '../db/connection.ts'
 import { users } from '../db/schema.ts'
-import type { RegisterInput, LoginInput } from '../validation/auth.ts'
+import type { ChangePasswordInput, RegisterInput, LoginInput } from '../validation/auth.ts'
+import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import { generateToken } from '../utils/jwt.ts'
 import { comparePasswords, hashPassword } from '../utils/passwords.ts'
 import { AppError } from '../utils/errors.ts'
@@ -52,8 +53,6 @@ export const login = async (req: Request<any, any, LoginInput>, res: Response) =
       : eq(users.username, req.body.username)
   })
 
-  // Same error for "no such user" and "wrong password", so the response
-  // doesn't reveal which emails/usernames exist.
   if (!user || !(await comparePasswords(password, user.password))) {
     throw new AppError(HTTP.UNAUTHORIZED, 'Invalid credentials')
   }
@@ -76,4 +75,29 @@ export const login = async (req: Request<any, any, LoginInput>, res: Response) =
     },
     token
   })
+}
+
+export const changePassword = async (req: AuthenticatedRequest<any, any, ChangePasswordInput>, res: Response) => {
+  const { currentPassword, newPassword } = req.body
+  const userId = req.user!.id
+
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { password: true }
+  })
+
+  // The token can outlive the account
+  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+
+  // 400, not 401: the token is fine, and clients treat 401 as "logged out"
+  if (!(await comparePasswords(currentPassword, user.password))) {
+    throw new AppError(HTTP.BAD_REQUEST, 'Current password is incorrect')
+  }
+
+  await db
+    .update(users)
+    .set({ password: await hashPassword(newPassword), updatedAt: new Date() })
+    .where(eq(users.id, userId))
+
+  res.status(HTTP.NO_CONTENT).send()
 }

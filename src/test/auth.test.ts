@@ -1,6 +1,9 @@
 import request from "supertest";
 import app from "../server.ts";
 import { cleanupDatabase, createTestUser } from './setup/dbHelpers.ts'
+import db from '../db/connection.ts'
+import { users } from '../db/schema.ts'
+import { eq } from 'drizzle-orm'
 
 describe('Authentication Endpoints', () => {
   afterEach(async () => {
@@ -12,7 +15,7 @@ describe('Authentication Endpoints', () => {
       const userData = {
         email: 'testemail@test.com',
         username: 'testuser',
-        password: 'test1234',
+        password: 'Test1234!',
         timezone: 'europe/bratislava'
       }
       const response = await request(app).post('/api/auth/register').send(userData).expect(201)
@@ -27,7 +30,7 @@ describe('Authentication Endpoints', () => {
     it('should require a timezone', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send({ email: 'testemail@test.com', username: 'testuser', password: 'test1234' })
+        .send({ email: 'testemail@test.com', username: 'testuser', password: 'Test1234!' })
         .expect(400)
 
       expect(response.body.details).toMatchObject([{ field: 'timezone' }])
@@ -38,7 +41,7 @@ describe('Authentication Endpoints', () => {
 
       const response = await request(app)
         .post('/api/auth/register')
-        .send({ email: user.email, username: 'someone-else', password: 'test1234', timezone: 'UTC' })
+        .send({ email: user.email, username: 'someone-else', password: 'Test1234!', timezone: 'UTC' })
         .expect(409)
 
       expect(response.body.error).toBe('Email already in use')
@@ -50,7 +53,9 @@ describe('Authentication Endpoints', () => {
         .send({ email: 'not-an-email', username: 'a', password: 'short', timezone: 'Mars/Phobos' })
         .expect(400)
 
-      expect(response.body.details).toHaveLength(4)
+      // A field can fail several rules (a weak password breaks three), so compare the fields, not the count.
+      const fields = new Set(response.body.details.map((detail: { field: string }) => detail.field))
+      expect(fields).toEqual(new Set(['email', 'username', 'password', 'timezone']))
     })
   })
 
@@ -95,6 +100,58 @@ describe('Authentication Endpoints', () => {
 
       // identical responses = the API doesn't reveal which emails exist
       expect(wrongPassword.body).toEqual(unknownUser.body)
+    })
+  })
+
+  describe('PUT /api/auth/password', () => {
+    const newPassword = 'BrandNew1!'
+
+    const change = (token: string, body: object) =>
+      request(app).put('/api/auth/password').set({ Authorization: `Bearer ${token}` }).send(body)
+
+    const loginStatus = async (email: string, password: string) =>
+      (await request(app).post('/api/auth/login').send({ email, password })).status
+
+    it('should change my password and nobody else\'s', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+
+      await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(204)
+
+      expect(await loginStatus(me.user.email, me.rawPassword)).toBe(401)
+      expect(await loginStatus(me.user.email, newPassword)).toBe(200)
+      expect(await loginStatus(other.user.email, other.rawPassword)).toBe(200)
+    })
+
+    it('should reject a wrong current password with 400 and change nothing', async () => {
+      const me = await createTestUser()
+
+      const response = await change(me.token, { currentPassword: 'wrong-password', newPassword }).expect(400)
+
+      expect(response.body.error).toBe('Current password is incorrect')
+      expect(await loginStatus(me.user.email, me.rawPassword)).toBe(200)
+    })
+
+    it.each([
+      ['the same as the current one', 'Current1!', 'Current1!'],
+      ['too weak', 'Current1!', 'weak'],
+    ])('should reject a new password that is %s', async (_case, currentPassword, next) => {
+      const me = await createTestUser({ password: currentPassword })
+
+      const response = await change(me.token, { currentPassword, newPassword: next }).expect(400)
+
+      expect(response.body.details[0].field).toBe('newPassword')
+    })
+
+    it('should require a token', async () => {
+      await request(app).put('/api/auth/password').send({ currentPassword: 'x', newPassword }).expect(401)
+    })
+
+    it('should return 404 when the account no longer exists', async () => {
+      const me = await createTestUser()
+      await db.delete(users).where(eq(users.id, me.user.id))
+
+      await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(404)
     })
   })
 })
