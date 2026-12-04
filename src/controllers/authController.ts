@@ -9,7 +9,7 @@ import { AppError } from '../utils/errors.ts'
 import { eq } from 'drizzle-orm'
 import { HTTP } from '../utils/httpStatus.ts'
 
-export const register = async (req: Request<any, any, RegisterInput>, res: Response) => {
+export const register = async (req: Request<unknown, unknown, RegisterInput>, res: Response) => {
   const { email, username, password, firstName, lastName, timezone } = req.body
   const hashedPassword = await hashPassword(password)
 
@@ -44,7 +44,7 @@ export const register = async (req: Request<any, any, RegisterInput>, res: Respo
   })
 }
 
-export const login = async (req: Request<any, any, LoginInput>, res: Response) => {
+export const login = async (req: Request<unknown, unknown, LoginInput>, res: Response) => {
   const { password } = req.body
   // `in` narrows the union: in each branch TS knows which field exists
   const user = await db.query.users.findFirst({
@@ -77,7 +77,7 @@ export const login = async (req: Request<any, any, LoginInput>, res: Response) =
   })
 }
 
-export const changePassword = async (req: AuthenticatedRequest<any, any, ChangePasswordInput>, res: Response) => {
+export const changePassword = async (req: AuthenticatedRequest<unknown, unknown, ChangePasswordInput>, res: Response) => {
   const { currentPassword, newPassword } = req.body
   const userId = req.user!.id
 

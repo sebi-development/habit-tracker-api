@@ -43,7 +43,7 @@ const flattenTags = <T extends { habitTags: { tag: unknown }[] }>(
 
 
 export const createHabit = async (
-  req: AuthenticatedRequest<{}, any, CreateHabitInput>,
+  req: AuthenticatedRequest<{}, unknown, CreateHabitInput>,
   res: Response
 ) => {
   const { tagIds, ...habitData } = req.body
@@ -129,7 +129,7 @@ export const getUserHabits = async (req: AuthenticatedRequest, res: Response) =>
 }
 
 export const updateHabit = async (
-  req: AuthenticatedRequest<HabitParams, any, UpdateHabitInput>,
+  req: AuthenticatedRequest<HabitParams, unknown, UpdateHabitInput>,
   res: Response
 ) => {
   const { id } = req.params
@@ -202,7 +202,7 @@ export const deleteHabit = async (
 }
 
 export const completeHabit = async (
-  req: AuthenticatedRequest<HabitParams, any, CompleteHabitInput>,
+  req: AuthenticatedRequest<HabitParams, unknown, CompleteHabitInput>,
   res: Response
 ) => {
   const { id } = req.params

@@ -4,11 +4,11 @@ import { AppError } from '../utils/errors.ts'
 import { HTTP } from '../utils/httpStatus.ts'
 
 // Same generics as express's Request, so controllers can type params and body:
-// AuthenticatedRequest<HabitParams, any, UpdateHabitInput>
+// AuthenticatedRequest<HabitParams, unknown, UpdateHabitInput>
 export interface AuthenticatedRequest<
   P = Record<string, string>,
-  ResBody = any,
-  ReqBody = any,
+  ResBody = unknown,
+  ReqBody = unknown,
   ReqQuery = Request['query'],
 > extends Request<P, ResBody, ReqBody, ReqQuery> {
   user?: JwtPayload

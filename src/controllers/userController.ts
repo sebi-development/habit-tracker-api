@@ -58,7 +58,7 @@ export const getUser = async (
 }
 
 export const updateUser = async (
-  req: AuthenticatedRequest<UserParams, any, UpdateUserInput>,
+  req: AuthenticatedRequest<UserParams, unknown, UpdateUserInput>,
   res: Response
 ) => {
   const { id } = req.params

@@ -9,7 +9,7 @@ import { AppError } from '../utils/errors.ts'
 import { HTTP } from '../utils/httpStatus.ts'
 
 export const createTag = async (
-  req: AuthenticatedRequest<{}, any, CreateTagInput>,
+  req: AuthenticatedRequest<{}, unknown, CreateTagInput>,
   res: Response
 ) => {
   // The owner comes from the token, never from the body. A duplicate name for the same user is a
@@ -40,7 +40,7 @@ export const deleteTag = async (req: AuthenticatedRequest<TagParams>, res: Respo
   res.status(HTTP.NO_CONTENT).send()
 }
 
-export const updateTag = async (req: AuthenticatedRequest<TagParams, any, UpdateTagInput>, res: Response) => {
+export const updateTag = async (req: AuthenticatedRequest<TagParams, unknown, UpdateTagInput>, res: Response) => {
   const { id } = req.params
 
   const [updatedTag] = await db
