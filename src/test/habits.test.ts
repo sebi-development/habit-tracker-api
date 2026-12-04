@@ -18,7 +18,8 @@ describe('Habit Endpoints', () => {
     })
 
     it('should reject an invalid token', async () => {
-      await request(app).get('/api/habits').set(auth('garbage')).expect(403)
+      const response = await request(app).get('/api/habits').set(auth('garbage')).expect(401)
+      expect(response.body.error).toBe('Invalid or expired token')
     })
   })
 

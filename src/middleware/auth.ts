@@ -20,7 +20,7 @@ export const authenticateToken = async (req: AuthenticatedRequest, res: Response
   if (!token) throw new AppError(HTTP.UNAUTHORIZED, 'Missing token')
 
   req.user = await verifyToken(token).catch(() => {
-    throw new AppError(HTTP.FORBIDDEN, 'Forbidden')
+    throw new AppError(HTTP.UNAUTHORIZED, 'Invalid or expired token')
   })
   next()
 }
