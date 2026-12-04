@@ -24,6 +24,9 @@ export const passwordSchema = z
     'Password is too long (at most 72 bytes; letters such as ž count as 2)',
   )
 
+// For a password the user already has (login, confirmations): no rules, it only has to match the stored hash
+export const existingPasswordSchema = z.string('Password is required').min(1, 'Password is required')
+
 // ── POST /api/auth/register (also the base of PUT /api/users/:id) ────────────────────────────────
 
 export const insertUserSchema = z.object({
@@ -40,12 +43,9 @@ export type RegisterInput = z.infer<typeof insertUserSchema>
 
 // ── POST /api/auth/login ──────────────────────────────────────────────────────────────────────────
 
-// No password rules here: it only has to match the stored hash
-const password = z.string().min(1, 'Password is required')
-
 export const loginSchema = z.union([
-  z.object({ email: z.email('Invalid email'), password }),
-  z.object({ username: z.string().min(1, 'Username is required'), password }),
+  z.object({ email: z.email('Invalid email'), password: existingPasswordSchema }),
+  z.object({ username: z.string().min(1, 'Username is required'), password: existingPasswordSchema }),
 ])
 export type LoginInput = z.infer<typeof loginSchema>
 // { email: string, password: string } | { username: string, password: string }
@@ -53,7 +53,7 @@ export type LoginInput = z.infer<typeof loginSchema>
 // ── PUT /api/auth/password ────────────────────────────────────────────────────────────────────────
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string('Current password required').nonempty(),
+  currentPassword: existingPasswordSchema,
   newPassword: passwordSchema,
 }).refine(
   (body) => body.currentPassword !== body.newPassword,

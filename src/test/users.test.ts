@@ -1,6 +1,9 @@
 import request from "supertest";
 import app from "../server.ts";
-import { cleanupDatabase, createTestUser } from './setup/dbHelpers.ts'
+import { eq } from 'drizzle-orm'
+import db from '../db/connection.ts'
+import { entries, habits, tags } from '../db/schema.ts'
+import { cleanupDatabase, createTestEntry, createTestHabit, createTestTag, createTestUser } from './setup/dbHelpers.ts'
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -170,6 +173,81 @@ describe('User Endpoints', () => {
         .set(auth(me.token))
         .send({ email: 'not-an-email' })
         .expect(400)
+    })
+  })
+
+  describe('DELETE /api/users/:id', () => {
+    it('should delete the account and everything it owns, and nothing of anyone else', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+      const myHabit = await createTestHabit(me.user.id)
+      await createTestEntry(myHabit.id)
+      await createTestTag(me.user.id)
+      const otherHabit = await createTestHabit(other.user.id)
+
+      await request(app)
+        .delete(`/api/users/${me.user.id}`)
+        .set(auth(me.token))
+        .send({ currentPassword: me.rawPassword })
+        .expect(204)
+
+      expect(await db.select().from(habits).where(eq(habits.userId, me.user.id))).toHaveLength(0)
+      expect(await db.select().from(entries).where(eq(entries.habitId, myHabit.id))).toHaveLength(0)
+      expect(await db.select().from(tags).where(eq(tags.userId, me.user.id))).toHaveLength(0)
+      expect(await db.select().from(habits).where(eq(habits.id, otherHabit.id))).toHaveLength(1)
+
+      await request(app)
+        .post('/api/auth/login')
+        .send({ email: me.user.email, password: me.rawPassword })
+        .expect(401)
+    })
+
+    it('should return 404 when the same token is used again after the deletion', async () => {
+      const me = await createTestUser()
+      const remove = () =>
+        request(app).delete(`/api/users/${me.user.id}`).set(auth(me.token)).send({ currentPassword: me.rawPassword })
+
+      await remove().expect(204)
+      await remove().expect(404)
+    })
+
+    it('should return 403 for someone else\'s account and keep it', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+
+      await request(app)
+        .delete(`/api/users/${other.user.id}`)
+        .set(auth(me.token))
+        .send({ currentPassword: me.rawPassword })
+        .expect(403)
+
+      await request(app).get(`/api/users/${other.user.id}`).set(auth(other.token)).expect(200)
+    })
+
+    it('should return 400 for a wrong password and keep the account', async () => {
+      const me = await createTestUser()
+
+      const response = await request(app)
+        .delete(`/api/users/${me.user.id}`)
+        .set(auth(me.token))
+        .send({ currentPassword: 'WrongPassword1!' })
+        .expect(400)
+
+      expect(response.body.error).toBe('Current password is incorrect')
+      await request(app).get(`/api/users/${me.user.id}`).set(auth(me.token)).expect(200)
+    })
+
+    it('should reject a missing or empty password with 400', async () => {
+      const me = await createTestUser()
+
+      await request(app).delete(`/api/users/${me.user.id}`).set(auth(me.token)).expect(400)
+      await request(app).delete(`/api/users/${me.user.id}`).set(auth(me.token)).send({ currentPassword: '' }).expect(400)
+    })
+
+    it('should require authentication', async () => {
+      const me = await createTestUser()
+
+      await request(app).delete(`/api/users/${me.user.id}`).send({ currentPassword: me.rawPassword }).expect(401)
     })
   })
 })

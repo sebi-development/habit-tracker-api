@@ -2,10 +2,11 @@ import type { Response } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import db from '../db/connection.ts'
 import { users } from '../db/schema.ts'
-import type { ListUsersQuery, UpdateUserInput, UserParams } from '../validation/users.ts'
+import type { DeleteUserInput, ListUsersQuery, UpdateUserInput, UserParams } from '../validation/users.ts'
 import { count, eq } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
 import { HTTP } from '../utils/httpStatus.ts'
+import { comparePasswords } from '../utils/passwords.ts'
 
 // What anyone logged in may see about a user.
 const publicColumns = {
@@ -81,4 +82,28 @@ export const updateUser = async (
     message: 'Profile updated',
     user
   })
+}
+
+export const deleteUser = async (req: AuthenticatedRequest<UserParams, unknown, DeleteUserInput>, res: Response) => {
+  const { id } = req.params
+  const { currentPassword } = req.body
+  const userId = req.user!.id
+
+  if (id !== userId) throw new AppError(HTTP.FORBIDDEN, 'You can only delete your own account')
+
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { password: true }
+  })
+
+  // The token can outlive the account
+  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+
+  if (!(await comparePasswords(currentPassword, user.password))) throw new AppError(HTTP.BAD_REQUEST, 'Current password is incorrect')
+
+  const [deletedUser] = await db.delete(users).where(eq(users.id, userId)).returning({userId: users.id})
+
+  if (!deletedUser) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+
+  res.status(HTTP.NO_CONTENT).send()
 }

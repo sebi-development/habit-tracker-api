@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { createSelectSchema } from 'drizzle-zod'
 import { users } from '../db/schema.ts'
-import { insertUserSchema } from './auth.ts'
+import { existingPasswordSchema, insertUserSchema } from './auth.ts'
 
 export const selectUserSchema = createSelectSchema(users)
 
@@ -20,6 +20,12 @@ export const updateUserSchema = insertUserSchema
 export type UpdateUserInput = z.infer<typeof updateUserSchema>
 // { email?: string, username?: string, firstName?: string, lastName?: string, timezone?: string }
 //   (at least one field)
+
+// ── DELETE /api/users/:id ─────────────────────────────────────────────────────────────────────────
+
+export const deleteUserSchema = z.object({ currentPassword: existingPasswordSchema })
+export type DeleteUserInput = z.infer<typeof deleteUserSchema>
+// { currentPassword: string }
 
 // ── GET /api/users (query string) ─────────────────────────────────────────────────────────────────
 

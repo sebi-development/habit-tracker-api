@@ -59,6 +59,7 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | GET | `/api/users` | yes | Browse users (`id`, `username` only), paginated with `limit` and `offset` |
 | GET | `/api/users/:id` | yes | Your full profile for your own id, public fields for anyone else's |
 | PUT | `/api/users/:id` | yes | Update your own profile (403 for anyone else's) |
+| DELETE | `/api/users/:id` | yes | Delete your own account with all its habits, completions and tags; needs `currentPassword` (204) |
 
 ### Listing habits: filters, sorting and pagination
 

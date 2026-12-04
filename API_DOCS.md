@@ -440,6 +440,19 @@ Every field is optional, but send at least one. You can only update your own pro
 }
 ```
 
+#### Delete Account
+```http
+DELETE /users/:id
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "currentPassword": "MyPassword123!"
+}
+```
+
+**Response: 204 No Content.** Deletes the account together with all its habits, completions and tags; this cannot be undone. A wrong `currentPassword` returns `400 Current password is incorrect`, someone else's id returns `403`. Tokens issued before the deletion get `404 User not found` from this route.
+
 #### Change Password
 ```http
 PUT /auth/password
