@@ -199,4 +199,75 @@ describe('Entry Endpoints', () => {
       await request(app).delete(`/api/habits/abc/entries/${runEntryId}`).set(auth(me.token)).expect(400)
     })
   })
+
+  describe('PATCH /api/habits/:id/entries/:entryId', () => {
+    it('should change only the fields that were sent', async () => {
+      const me = await createTestUser()
+      const habit = await createTestHabit(me.user.id)
+      const entry = await createTestEntry(habit.id, '2026-11-15T12:00:00.000Z', 'Ran 50 km')
+
+      const response = await request(app)
+        .patch(`/api/habits/${habit.id}/entries/${entry.id}`)
+        .set(auth(me.token))
+        .send({ note: '  Ran 5 km  ' })
+        .expect(200)
+
+      expect(response.body.entry).toMatchObject({
+        id: entry.id,
+        note: 'Ran 5 km',
+        completionDate: '2026-11-15T12:00:00.000Z',
+      })
+    })
+
+    it('should move the completion to another date', async () => {
+      const me = await createTestUser()
+      const habit = await createTestHabit(me.user.id)
+      const entry = await createTestEntry(habit.id, '2026-11-15T12:00:00.000Z', 'Ran 5 km')
+
+      const response = await request(app)
+        .patch(`/api/habits/${habit.id}/entries/${entry.id}`)
+        .set(auth(me.token))
+        .send({ completionDate: '2026-11-14T18:00:00.000Z' })
+        .expect(200)
+
+      expect(response.body.entry).toMatchObject({ note: 'Ran 5 km', completionDate: '2026-11-14T18:00:00.000Z' })
+    })
+
+    it('should return 404 for someone else\'s entry, or one of a different habit, and change nothing', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+      const run = await createTestHabit(me.user.id)
+      const read = await createTestHabit(me.user.id)
+      const swim = await createTestHabit(other.user.id)
+      const readEntry = await createTestEntry(read.id, '2026-11-15T12:00:00.000Z', 'mine')
+      const swimEntry = await createTestEntry(swim.id, '2026-11-15T12:00:00.000Z', 'theirs')
+
+      const patch = (habitId: string, entryId: string) =>
+        request(app).patch(`/api/habits/${habitId}/entries/${entryId}`).set(auth(me.token)).send({ note: 'hacked' })
+
+      await patch(swim.id, swimEntry.id).expect(404)
+      await patch(run.id, readEntry.id).expect(404)
+      await patch(run.id, MISSING_ID).expect(404)
+
+      const notes = async (token: string, habitId: string) =>
+        (await request(app).get(`/api/habits/${habitId}/entries`).set(auth(token))).body.entries.map(
+          (entry: { note: string }) => entry.note,
+        )
+      expect(await notes(other.token, swim.id)).toEqual(['theirs'])
+      expect(await notes(me.token, read.id)).toEqual(['mine'])
+    })
+
+    it.each([
+      ['an empty body', {}],
+      ['a null note', { note: null }],
+      ['a blank note', { note: '   ' }],
+      ['a date in the future', { completionDate: '2099-01-01T00:00:00Z' }],
+    ])('should reject %s with 400', async (_case, body) => {
+      const me = await createTestUser()
+      const habit = await createTestHabit(me.user.id)
+      const entry = await createTestEntry(habit.id)
+
+      await request(app).patch(`/api/habits/${habit.id}/entries/${entry.id}`).set(auth(me.token)).send(body).expect(400)
+    })
+  })
 })

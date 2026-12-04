@@ -1,5 +1,14 @@
 import { z } from 'zod'
 import { FREQUENCIES } from '../db/schema.ts'
+import { entryFieldsSchema } from './entries.ts'
+
+// ── URL params: /api/habits/:id ───────────────────────────────────────────────────────────────────
+
+export const habitParamsSchema = z.object({ id: z.uuid('Invalid habit id') })
+export type HabitParams = z.infer<typeof habitParamsSchema>
+// { id: string }
+
+// ── POST /api/habits ──────────────────────────────────────────────────────────────────────────────
 
 export const createHabitSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -9,26 +18,20 @@ export const createHabitSchema = z.object({
   tagIds: z.array(z.uuid()).optional(),
 })
 export type CreateHabitInput = z.infer<typeof createHabitSchema>
+// { name: string, frequency: 'daily' | 'weekly' | 'monthly',
+//   description?: string, targetCount?: number, tagIds?: string[] }
+
+// ── PATCH /api/habits/:id ─────────────────────────────────────────────────────────────────────────
 
 export const updateHabitSchema = createHabitSchema
   .extend({ isActive: z.boolean().optional() })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Provide at least one field to update')
 export type UpdateHabitInput = z.infer<typeof updateHabitSchema>
+// every CreateHabitInput field optional, plus isActive?: boolean (at least one field)
 
-export const habitParamsSchema = z.object({ id: z.uuid('Invalid habit id') })
-export type HabitParams = z.infer<typeof habitParamsSchema>
+// ── GET /api/habits (query string) ────────────────────────────────────────────────────────────────
 
-// POST /habits/:id/complete
-export const completeHabitSchema = z.object({
-  note: z.string().trim().max(500).optional(),
-  completionDate: z.coerce.date()
-    .refine((date) => date <= new Date(), 'Completion date cannot be in the future')
-    .optional(),
-}).default({})
-export type CompleteHabitInput = z.infer<typeof completeHabitSchema>
-
-// GET /habits query string
 export const HABIT_SORT_KEYS = ['createdAt', 'name'] as const
 
 export const listHabitsQuerySchema = z.object({
@@ -43,3 +46,11 @@ export const listHabitsQuerySchema = z.object({
   cursor: z.uuid().optional()
 })
 export type ListHabitsQuery = z.infer<typeof listHabitsQuerySchema>
+// { frequency?: Frequency, isActive?: boolean, tagId?: string, sort: 'createdAt' | 'name',
+//   order: 'asc' | 'desc', limit: number, cursor?: string }
+
+// ── POST /api/habits/:id/complete ─────────────────────────────────────────────────────────────────
+
+export const completeHabitSchema = entryFieldsSchema.partial().default({})
+export type CompleteHabitInput = z.infer<typeof completeHabitSchema>
+// { note?: string, completionDate?: Date }   (an empty body is fine)

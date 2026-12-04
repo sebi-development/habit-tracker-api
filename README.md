@@ -50,6 +50,7 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | POST | `/api/habits/:id/complete` | yes | Log a completion; optional `note` and past `completionDate` |
 | GET | `/api/habits/:id/entries` | yes | List a habit's completions, newest first; optional `from` (inclusive), `to` (exclusive) and `limit`; plain dates use your timezone |
 | GET | `/api/habits/:id/stats` | yes | Current and longest streak, completions this period and in total, counted in your timezone |
+| PATCH | `/api/habits/:id/entries/:entryId` | yes | Edit one of your completions (`note`, `completionDate`) |
 | DELETE | `/api/habits/:id/entries/:entryId` | yes | Delete one of your completions (204) |
 | GET | `/api/tags` | yes | List your tags, A to Z |
 | POST | `/api/tags` | yes | Create a tag: `name` (unique per user) and optional `color` as `#rrggbb` |

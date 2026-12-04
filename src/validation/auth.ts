@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { canonicalTimeZone } from '../utils/timezones.ts'
 
+// ── Building blocks ───────────────────────────────────────────────────────────────────────────────
+
+// 'europe/bratislava' -> 'Europe/Bratislava'; unknown zones fail
 export const timezoneSchema = z
   .string()
   .trim()
@@ -10,6 +13,7 @@ export const timezoneSchema = z
 // bcrypt ignores everything after the first 72 bytes
 const PASSWORD_MAX_BYTES = 72
 
+// For every NEW password (register, change password), never for login
 export const passwordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
@@ -20,6 +24,8 @@ export const passwordSchema = z
     'Password is too long (at most 72 bytes; letters such as ž count as 2)',
   )
 
+// ── POST /api/auth/register (also the base of PUT /api/users/:id) ────────────────────────────────
+
 export const insertUserSchema = z.object({
   email: z.email().max(255),
   username: z.string().min(3).max(50),
@@ -29,13 +35,22 @@ export const insertUserSchema = z.object({
   timezone: timezoneSchema,
 })
 export type RegisterInput = z.infer<typeof insertUserSchema>
+// { email: string, username: string, password: string, timezone: string,
+//   firstName?: string, lastName?: string }
 
+// ── POST /api/auth/login ──────────────────────────────────────────────────────────────────────────
+
+// No password rules here: it only has to match the stored hash
 const password = z.string().min(1, 'Password is required')
+
 export const loginSchema = z.union([
   z.object({ email: z.email('Invalid email'), password }),
   z.object({ username: z.string().min(1, 'Username is required'), password }),
 ])
 export type LoginInput = z.infer<typeof loginSchema>
+// { email: string, password: string } | { username: string, password: string }
+
+// ── PUT /api/auth/password ────────────────────────────────────────────────────────────────────────
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string('Current password required').nonempty(),
@@ -45,3 +60,4 @@ export const changePasswordSchema = z.object({
   { message: 'New password must be different from the current one', path: ['newPassword'] },
 )
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
+// { currentPassword: string, newPassword: string }

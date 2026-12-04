@@ -333,6 +333,22 @@ The range is half-open, so `from=2026-11-01&to=2026-12-01` is exactly November: 
 
 Newest first. A habit that doesn't exist or isn't yours returns `404 Habit not found`.
 
+#### Edit a Completion
+```http
+PATCH /habits/:id/entries/:entryId
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "note": "Ran 5 km",
+  "completionDate": "2026-11-14T18:00:00.000Z"
+}
+```
+
+Send at least one of the two fields; the other stays as it is. `note` is trimmed and can't be empty or `null` (1 to 500 characters). `completionDate` can't be in the future.
+
+**Response (200 OK):** `{ "entry": { ... } }`, the whole updated entry. If the entry doesn't exist, isn't yours, or belongs to a different habit than the one in the URL, the answer is `404 Entry not found`.
+
 #### Delete a Completion
 ```http
 DELETE /habits/:id/entries/:entryId

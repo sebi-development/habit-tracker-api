@@ -3,7 +3,7 @@ import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import db from '../db/connection.ts'
 import { entries, habits } from '../db/schema.ts'
 import type { HabitParams } from '../validation/habits.ts'
-import type { EntryParams, ListEntriesQuery } from '../validation/entries.ts'
+import type { EntryParams, ListEntriesQuery, UpdateEntryInput } from '../validation/entries.ts'
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm'
 import { parseInstant } from '../utils/dates.ts'
 import { AppError } from '../utils/errors.ts'
@@ -45,21 +45,34 @@ export const listEntries = async (req: AuthenticatedRequest<HabitParams>, res: R
   res.json({ entries: list })
 }
 
+// An entry has no owner of its own: it must belong to habit `habitId`, and that habit must be mine.
+// Not found, someone else's, or an entry of a different habit all match nothing, so callers answer 404.
+const ownEntry = (entryId: string, habitId: string, userId: string) =>
+  and(
+    eq(entries.id, entryId),
+    inArray(entries.habitId, db.select({ id: habits.id }).from(habits).where(ownedBy(habits, habitId, userId))),
+  )
+
+export const updateEntry = async (req: AuthenticatedRequest<EntryParams, unknown, UpdateEntryInput>, res: Response) => {
+  const { id: habitId, entryId } = req.params
+
+  const [entry] = await db
+    .update(entries)
+    .set(req.body)
+    .where(ownEntry(entryId, habitId, req.user!.id))
+    .returning()
+
+  if (!entry) throw new AppError(HTTP.NOT_FOUND, 'Entry not found')
+
+  res.json({ entry })
+}
+
 export const deleteEntry = async (req: AuthenticatedRequest<EntryParams>, res: Response) => {
   const { id: habitId, entryId } = req.params
 
-  // One statement, so there is no gap between checking and deleting. The entry has no owner of its
-  // own: it must belong to habit `habitId` AND that habit must be mine. Not found, someone else's,
-  // or an entry of a different habit all give nothing back, so the answer is the same 404.
   const [deleted] = await db
     .delete(entries)
-    .where(and(
-      eq(entries.id, entryId),
-      inArray(
-        entries.habitId,
-        db.select({ id: habits.id }).from(habits).where(ownedBy(habits, habitId, req.user!.id)),
-      ),
-    ))
+    .where(ownEntry(entryId, habitId, req.user!.id))
     .returning({ id: entries.id })
 
   if (!deleted) throw new AppError(HTTP.NOT_FOUND, 'Entry not found')
