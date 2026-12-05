@@ -257,6 +257,43 @@ describe('Entry Endpoints', () => {
       expect(await notes(me.token, read.id)).toEqual(['mine'])
     })
 
+    it('should not move a completion into a period that is already full', async () => {
+      const me = await createTestUser()
+      const habit = await createTestHabit(me.user.id)
+      await createTestEntry(habit.id, '2026-11-14T12:00:00.000Z')
+      const entry = await createTestEntry(habit.id, '2026-11-15T12:00:00.000Z')
+      const move = (completionDate: string) =>
+        request(app).patch(`/api/habits/${habit.id}/entries/${entry.id}`).set(auth(me.token)).send({ completionDate })
+
+      await move('2026-11-14T18:00:00.000Z').expect(409)
+      await move('2026-11-15T18:00:00.000Z').expect(200)
+      await move('2026-11-13T18:00:00.000Z').expect(200)
+    })
+
+    it('should still edit completions in a period that is over its target', async () => {
+      const me = await createTestUser()
+      const habit = await createTestHabit(me.user.id)
+      await createTestEntry(habit.id, '2026-11-15T08:00:00.000Z')
+      const entry = await createTestEntry(habit.id, '2026-11-15T12:00:00.000Z')
+      const patch = (body: object) =>
+        request(app).patch(`/api/habits/${habit.id}/entries/${entry.id}`).set(auth(me.token)).send(body)
+
+      await patch({ note: 'Second run' }).expect(200)
+      await patch({ completionDate: '2026-11-15T13:00:00.000Z' }).expect(200)
+    })
+
+    it('should return 404, not 409, for a missing entry moved into a full period', async () => {
+      const me = await createTestUser()
+      const habit = await createTestHabit(me.user.id)
+      await createTestEntry(habit.id, '2026-11-15T12:00:00.000Z')
+
+      await request(app)
+        .patch(`/api/habits/${habit.id}/entries/${MISSING_ID}`)
+        .set(auth(me.token))
+        .send({ completionDate: '2026-11-15T13:00:00.000Z' })
+        .expect(404)
+    })
+
     it.each([
       ['an empty body', {}],
       ['a null note', { note: null }],

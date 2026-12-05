@@ -9,10 +9,13 @@ import type {
   HabitParams,
   ListHabitsQuery,
 } from '../validation/habits.ts'
-import { and, asc, desc, eq, exists, inArray, sql, type AnyColumn } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, gte, inArray, sql, type AnyColumn } from 'drizzle-orm'
 import { AppError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
 import { HTTP } from '../utils/httpStatus.ts'
+import { assertRoomInPeriod, lockOwnHabit } from '../services/completions.ts'
+import { count } from 'console'
+import { lt } from 'zod'
 
 
 const uniqueTagLinks = (habitId: string, tagIds: string[]) =>
@@ -205,19 +208,23 @@ export const completeHabit = async (
   req: AuthenticatedRequest<HabitParams, unknown, CompleteHabitInput>,
   res: Response
 ) => {
-  const { id } = req.params
+  const { id: habitId } = req.params
 
-  const habit = await db.query.habits.findFirst({
-    where: ownedBy(habits, id, req.user!.id),
-    columns: { id: true }
+  const entry = await db.transaction(async (tx) => {
+    const habit = await lockOwnHabit(tx, habitId, req.user!.id)
+
+    if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+
+    const completionDate = req.body.completionDate ?? new Date()
+    await assertRoomInPeriod(tx, habit, completionDate)
+
+    const [newEntry] = await tx
+      .insert(entries)
+      .values({ ...req.body, habitId, completionDate })
+      .returning()
+
+    return newEntry
   })
-
-  if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
-
-  const [entry] = await db
-    .insert(entries)
-    .values({ ...req.body, habitId: id })
-    .returning()
 
   res.status(HTTP.CREATED).json({
     message: 'Habit completed',
