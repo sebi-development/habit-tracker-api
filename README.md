@@ -1,5 +1,7 @@
 # Habit Tracker API
 
+[![CI](https://github.com/sebi-development/habit-tracker-api/actions/workflows/ci.yml/badge.svg)](https://github.com/sebi-development/habit-tracker-api/actions/workflows/ci.yml)
+
 **Live API:** https://habit-api-6lqk.onrender.com ([health check](https://habit-api-6lqk.onrender.com/health/ready))
 
 > Hosted on a free tier, so the first request after a period of inactivity can take up to a minute while the service and database wake up.
@@ -146,6 +148,7 @@ Variables are validated with Zod at startup, so the app refuses to boot with a c
 | `pnpm test` | Run the whole test suite |
 | `pnpm test tags` | Run only the test files whose path contains `tags` (several names allowed) |
 | `pnpm test:unit` | Run only the unit tests (no database) |
+| `pnpm test:integration` | Run only the integration tests (needs the test database) |
 | `pnpm test:coverage` | Run the tests with a coverage report |
 | `pnpm db:generate` | Generate a SQL migration from schema changes |
 | `pnpm db:migrate` | Apply migrations (use this in production) |
@@ -163,6 +166,15 @@ pnpm test
 ```
 
 Unit tests live in `src/test/unit` and need no database; everything else in `src/test` is an integration test.
+
+### Continuous integration
+
+Every push to `main` and every pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) in two stages:
+
+1. **Typecheck and unit tests** (no database, under a minute).
+2. **Integration tests** against a throwaway PostgreSQL 17 service container. This stage only starts when the first one passes, and it uploads the coverage report as the `coverage-report` artifact on the run's page.
+
+Node comes from `.node-version`, pnpm from `packageManager`, and `pnpm install --frozen-lockfile` fails if `pnpm-lock.yaml` doesn't match `package.json`. `devEngines` in `package.json` makes `pnpm install` refuse a Node version below the supported one.
 
 `pnpm test` always runs with `APP_STAGE=test`, so it loads `.env.test` and never touches your development data. Before any integration test runs, a global setup rebuilds the schema in the test database, and it refuses to run if the stage isn't `test`, because it drops every table. After the run it drops them again.
 
