@@ -595,5 +595,51 @@ describe('Habit Endpoints', () => {
 
       await request(app).post(`/api/habits/${habit.id}/complete`).set(auth(me.token)).expect(404)
     })
+
+    const complete = (token: string, habitId: string, completionDate?: string) =>
+      request(app).post(`/api/habits/${habitId}/complete`).set(auth(token)).send({ completionDate })
+
+    it('should return 409 once the target for the period is reached, and allow the next day', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id, { targetCount: 2 })
+
+      await complete(token, habit.id, '2026-01-15T08:00:00Z').expect(201)
+      await complete(token, habit.id, '2026-01-15T12:00:00Z').expect(201)
+      const response = await complete(token, habit.id, '2026-01-15T18:00:00Z').expect(409)
+      await complete(token, habit.id, '2026-01-16T08:00:00Z').expect(201)
+
+      expect(response.body.error).toBe('The target for this period is already reached')
+    })
+
+    it('should count the day in the user\'s timezone', async () => {
+      const { token, user } = await createTestUser({ timezone: 'Europe/Bratislava' })
+      const habit = await createTestHabit(user.id)
+
+      // 23:30 UTC on the 15th is already the 16th in Bratislava
+      await complete(token, habit.id, '2026-01-15T12:00:00Z').expect(201)
+      await complete(token, habit.id, '2026-01-15T23:30:00Z').expect(201)
+      await complete(token, habit.id, '2026-01-16T12:00:00Z').expect(409)
+    })
+
+    it('should count a whole week for a weekly habit', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id, { frequency: 'weekly' })
+
+      await complete(token, habit.id, '2026-01-12T12:00:00Z').expect(201)
+      await complete(token, habit.id, '2026-01-18T12:00:00Z').expect(409)
+      await complete(token, habit.id, '2026-01-19T12:00:00Z').expect(201)
+    })
+
+    it('should save only one of several completions sent at the same time', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id)
+      const five = Array.from({ length: 5 })
+      // Open the pool's connections first, otherwise the requests arrive one after another and never overlap
+      await Promise.all(five.map(() => request(app).get('/api/habits').set(auth(token))))
+
+      const responses = await Promise.all(five.map(() => complete(token, habit.id)))
+
+      expect(responses.map((response) => response.status).sort()).toEqual([201, 409, 409, 409, 409])
+    })
   })
 })

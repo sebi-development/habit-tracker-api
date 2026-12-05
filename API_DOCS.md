@@ -296,7 +296,7 @@ The body is optional. Without it the completion is recorded as done just now. `n
 }
 ```
 
-A habit can currently be completed more than once on the same day.
+A habit can be completed at most `targetCount` times per period (a day, a Monday-to-Sunday week or a calendar month, in your timezone). Once the target is reached, another completion in that period returns `409 The target for this period is already reached`. This also holds for requests sent at the same time, such as a double click.
 
 #### List Completions
 ```http
@@ -345,7 +345,7 @@ Content-Type: application/json
 }
 ```
 
-Send at least one of the two fields; the other stays as it is. `note` is trimmed and can't be empty or `null` (1 to 500 characters). `completionDate` can't be in the future.
+Send at least one of the two fields; the other stays as it is. `note` is trimmed and can't be empty or `null` (1 to 500 characters). `completionDate` can't be in the future, and moving an entry into a period that has already reached its target returns `409`.
 
 **Response (200 OK):** `{ "entry": { ... } }`, the whole updated entry. If the entry doesn't exist, isn't yours, or belongs to a different habit than the one in the URL, the answer is `404 Entry not found`.
 

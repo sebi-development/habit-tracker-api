@@ -49,10 +49,10 @@ Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 | GET | `/api/habits/:id` | yes | One habit with its tags and its 30 most recent completions |
 | PATCH | `/api/habits/:id` | yes | Update any habit fields; `tagIds` replaces its tags (your own tags only) |
 | DELETE | `/api/habits/:id` | yes | Delete a habit and its completions (204) |
-| POST | `/api/habits/:id/complete` | yes | Log a completion; optional `note` and past `completionDate` |
+| POST | `/api/habits/:id/complete` | yes | Log a completion; optional `note` and past `completionDate` (409 once the period's target is reached) |
 | GET | `/api/habits/:id/entries` | yes | List a habit's completions, newest first; optional `from` (inclusive), `to` (exclusive) and `limit`; plain dates use your timezone |
 | GET | `/api/habits/:id/stats` | yes | Current and longest streak, completions this period and in total, counted in your timezone |
-| PATCH | `/api/habits/:id/entries/:entryId` | yes | Edit one of your completions (`note`, `completionDate`) |
+| PATCH | `/api/habits/:id/entries/:entryId` | yes | Edit one of your completions (`note`, `completionDate`); 409 when moving it into a full period |
 | DELETE | `/api/habits/:id/entries/:entryId` | yes | Delete one of your completions (204) |
 | GET | `/api/tags` | yes | List your tags, A to Z |
 | POST | `/api/tags` | yes | Create a tag: `name` (unique per user) and optional `color` as `#rrggbb` |
@@ -197,6 +197,7 @@ src/
   db/            Drizzle schema, connection and seed script
   middleware/    auth, validation, error handling
   routes/        route definitions
+  services/      rules shared by several controllers (completion limits)
   utils/         JWT, password hashing, error helpers
   test/          integration tests and test database helpers
 migrations/      generated SQL migrations

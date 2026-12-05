@@ -6,6 +6,7 @@ import type { HabitParams } from '../validation/habits.ts'
 import type { EntryParams, ListEntriesQuery, UpdateEntryInput } from '../validation/entries.ts'
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm'
 import { parseInstant } from '../utils/dates.ts'
+import { assertRoomInPeriod, lockOwnHabit } from '../services/completions.ts'
 import { AppError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
 import { HTTP } from '../utils/httpStatus.ts'
@@ -55,12 +56,28 @@ const ownEntry = (entryId: string, habitId: string, userId: string) =>
 
 export const updateEntry = async (req: AuthenticatedRequest<EntryParams, unknown, UpdateEntryInput>, res: Response) => {
   const { id: habitId, entryId } = req.params
+  const { completionDate } = req.body
+  const userId = req.user!.id
 
-  const [entry] = await db
-    .update(entries)
-    .set(req.body)
-    .where(ownEntry(entryId, habitId, req.user!.id))
-    .returning()
+  const entry = await db.transaction(async (tx) => {
+    if (completionDate) {
+      const habit = await lockOwnHabit(tx, habitId, userId)
+      const [current] = await tx
+        .select({ completionDate: entries.completionDate })
+        .from(entries)
+        .where(ownEntry(entryId, habitId, userId))
+
+      if (habit && current) await assertRoomInPeriod(tx, habit, completionDate, current.completionDate)
+    }
+
+    const [updated] = await tx
+      .update(entries)
+      .set(req.body)
+      .where(ownEntry(entryId, habitId, userId))
+      .returning()
+
+    return updated
+  })
 
   if (!entry) throw new AppError(HTTP.NOT_FOUND, 'Entry not found')
 
