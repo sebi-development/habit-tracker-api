@@ -102,6 +102,16 @@ describe('Authentication Endpoints', () => {
       // identical responses = the API doesn't reveal which emails exist
       expect(wrongPassword.body).toEqual(unknownUser.body)
     })
+
+    it('should ignore capital letters in the email', async () => {
+      const body = { email: 'Anna@Example.com', username: 'anna', password: 'Test1234!', timezone: 'UTC' }
+
+      const response = await request(app).post('/api/auth/register').send(body).expect(201)
+
+      expect(response.body.user.email).toBe('anna@example.com')
+      await request(app).post('/api/auth/login').send({ email: 'ANNA@example.com', password: body.password }).expect(200)
+      await request(app).post('/api/auth/register').send({ ...body, email: 'anna@example.com', username: 'anna2' }).expect(409)
+    })
   })
 
   describe('PUT /api/auth/password', () => {

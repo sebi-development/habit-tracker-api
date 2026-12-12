@@ -30,7 +30,7 @@ export const existingPasswordSchema = z.string('Password is required').min(1, 'P
 // ── POST /api/auth/register (also the base of PUT /api/users/:id) ────────────────────────────────
 
 export const insertUserSchema = z.object({
-  email: z.email().max(255),
+  email: z.email().max(255).toLowerCase(),
   username: z.string().min(3).max(50),
   password: passwordSchema,
   firstName: z.string().max(50).optional(),
@@ -44,7 +44,7 @@ export type RegisterInput = z.infer<typeof insertUserSchema>
 // ── POST /api/auth/login ──────────────────────────────────────────────────────────────────────────
 
 export const loginSchema = z.union([
-  z.object({ email: z.email('Invalid email'), password: existingPasswordSchema }),
+  z.object({ email: z.email('Invalid email').toLowerCase(), password: existingPasswordSchema }),
   z.object({ username: z.string().min(1, 'Username is required'), password: existingPasswordSchema }),
 ])
 export type LoginInput = z.infer<typeof loginSchema>
