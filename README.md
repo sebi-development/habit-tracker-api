@@ -37,6 +37,8 @@ The focus of the project is a production-style backend: end-to-end type safety, 
 
 Base path: `/api`. Protected routes need `Authorization: Bearer <token>`.
 
+This table is an overview. The full reference, with every request, response and status code, is the generated [OpenAPI document](generated/openapi.json).
+
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | GET | `/health` | no | Liveness check (uptime and timestamp) |
@@ -210,13 +212,14 @@ The build installs dev dependencies because `drizzle-kit`, which applies the mig
 
 ```
 src/
-  controllers/   request handlers (auth, habits)
+  controllers/   request handlers
   db/            Drizzle schema, connection and seed script
   docs/          OpenAPI document: response schemas and route descriptions
   middleware/    auth, validation, error handling
   routes/        route definitions
   services/      rules shared by several controllers (completion limits)
   utils/         JWT, password hashing, error helpers
+  validation/    Zod schemas for everything a client may send
   test/          integration tests and test database helpers
 migrations/      generated SQL migrations
 generated/       OpenAPI document and client types (do not edit)
@@ -226,6 +229,7 @@ env.ts           validated environment configuration
 
 ## Design notes
 
-- **One schema, two jobs.** Zod schemas in `src/db/schema.ts` validate requests and, through `z.infer`, provide the TypeScript types used by the controllers, so the two can't drift apart.
+- **One schema, several jobs.** The Zod schemas in `src/validation` validate requests, provide the controllers' TypeScript types through `z.infer`, and generate the OpenAPI document and the frontend types, so none of them can drift apart.
+- **Documentation that tests protect.** Response schemas are strict, so a response with an undocumented field, such as a leaked password hash, fails a contract test.
 - **Ownership in the query.** Updates filter on both the habit id and the authenticated user's id. Someone else's habit simply isn't found, which returns 404 without revealing that it exists.
 - **No `catchAsync` wrapper.** Express 5 handles rejected promises in async handlers itself, so a global error handler is all that's needed.

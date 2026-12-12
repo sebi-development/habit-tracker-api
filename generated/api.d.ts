@@ -576,7 +576,7 @@ export interface paths {
         };
         /**
          * List my habits
-         * @description For the next page, send `nextCursor` back as `cursor` with the same filters and sorting.
+         * @description For the next page, send `nextCursor` back as `cursor` with the same filters and sorting. Stop when `hasMore` is false.
          */
         get: {
             parameters: {
@@ -875,7 +875,7 @@ export interface paths {
         };
         /**
          * Streaks and totals of a habit
-         * @description Days, weeks and months are counted in your timezone.
+         * @description A period is a day, a Monday-to-Sunday week or a calendar month in your timezone, depending on the frequency. It is done once it has `targetCount` completions, and a streak is a run of done periods. The current period does not break a streak while it is not done yet. Changing the timezone, frequency or target recalculates the whole history.
          */
         get: {
             parameters: {
@@ -945,7 +945,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a habit
-         * @description The body is optional. Without a completionDate the completion counts for now.
+         * @description The body is optional. Without a completionDate the completion counts for now; a future date is a 400. A habit can be completed at most `targetCount` times per period (day, Monday-to-Sunday week or month, in your timezone).
          */
         post: {
             parameters: {
@@ -1028,7 +1028,7 @@ export interface paths {
         };
         /**
          * List the completions of a habit
-         * @description Newest first. `from` is included, `to` is not. A date without a time means midnight in your timezone.
+         * @description Newest first. `from` is included, `to` is not, so from=2026-11-01&to=2026-12-01 is exactly November. A date without a time means midnight in your timezone; a timestamp needs an offset (write + as %2B in a URL).
          */
         get: {
             parameters: {
@@ -1268,7 +1268,7 @@ export interface paths {
         put?: never;
         /**
          * Create a tag
-         * @description The owner is taken from the token. Without a color the default #6b7280 is used.
+         * @description Names are unique per user and case-sensitive. Without a color the default #6b7280 is used.
          */
         post: {
             parameters: {

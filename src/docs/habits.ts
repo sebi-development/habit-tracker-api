@@ -59,7 +59,7 @@ export const habitPaths = {
     get: {
       tags: ['Habits'],
       summary: 'List my habits',
-      description: 'For the next page, send `nextCursor` back as `cursor` with the same filters and sorting.',
+      description: 'For the next page, send `nextCursor` back as `cursor` with the same filters and sorting. Stop when `hasMore` is false.',
       security: secured,
       requestParams: { query: listHabitsQuerySchema },
       responses: {
@@ -127,7 +127,12 @@ export const habitPaths = {
     get: {
       tags: ['Habits'],
       summary: 'Streaks and totals of a habit',
-      description: 'Days, weeks and months are counted in your timezone.',
+      description: [
+        'A period is a day, a Monday-to-Sunday week or a calendar month in your timezone, depending on the frequency.',
+        'It is done once it has `targetCount` completions, and a streak is a run of done periods.',
+        'The current period does not break a streak while it is not done yet.',
+        'Changing the timezone, frequency or target recalculates the whole history.',
+      ].join(' '),
       security: secured,
       requestParams: { path: habitParamsSchema },
       responses: {

@@ -36,7 +36,7 @@ export const tagPaths = {
     post: {
       tags: ['Tags'],
       summary: 'Create a tag',
-      description: 'The owner is taken from the token. Without a color the default #6b7280 is used.',
+      description: 'Names are unique per user and case-sensitive. Without a color the default #6b7280 is used.',
       security: secured,
       requestBody: requiredBody(createTagSchema),
       responses: {

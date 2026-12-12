@@ -30,7 +30,10 @@ export const entryPaths = {
     post: {
       tags: ['Entries'],
       summary: 'Complete a habit',
-      description: 'The body is optional. Without a completionDate the completion counts for now.',
+      description: [
+        'The body is optional. Without a completionDate the completion counts for now; a future date is a 400.',
+        'A habit can be completed at most `targetCount` times per period (day, Monday-to-Sunday week or month, in your timezone).',
+      ].join(' '),
       security: secured,
       requestParams: { path: habitParamsSchema },
       requestBody: { content: json(completeHabitSchema) },
@@ -47,7 +50,10 @@ export const entryPaths = {
     get: {
       tags: ['Entries'],
       summary: 'List the completions of a habit',
-      description: 'Newest first. `from` is included, `to` is not. A date without a time means midnight in your timezone.',
+      description: [
+        'Newest first. `from` is included, `to` is not, so from=2026-11-01&to=2026-12-01 is exactly November.',
+        'A date without a time means midnight in your timezone; a timestamp needs an offset (write + as %2B in a URL).',
+      ].join(' '),
       security: secured,
       requestParams: { path: habitParamsSchema, query: listEntriesQuerySchema },
       responses: {
