@@ -2058,7 +2058,7 @@
             "type": "string"
           },
           "user": {
-            "$ref": "#/components/schemas/RegisteredUser"
+            "$ref": "#/components/schemas/AuthUser"
           },
           "token": {
             "type": "string"
@@ -2072,7 +2072,7 @@
         ],
         "additionalProperties": false
       },
-      "RegisteredUser": {
+      "AuthUser": {
         "type": "object",
         "properties": {
           "id": {
@@ -2098,13 +2098,13 @@
               "null"
             ]
           },
+          "timezone": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          },
-          "timezone": {
-            "type": "string"
           }
         },
         "required": [
@@ -2113,8 +2113,8 @@
           "username",
           "firstName",
           "lastName",
-          "createdAt",
-          "timezone"
+          "timezone",
+          "createdAt"
         ],
         "additionalProperties": false
       },
@@ -2157,7 +2157,7 @@
             "type": "string"
           },
           "user": {
-            "$ref": "#/components/schemas/LoginUser"
+            "$ref": "#/components/schemas/AuthUser"
           },
           "token": {
             "type": "string"
@@ -2167,48 +2167,6 @@
           "message",
           "user",
           "token"
-        ],
-        "additionalProperties": false
-      },
-      "LoginUser": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "email": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lastName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "username",
-          "firstName",
-          "lastName",
-          "createdAt"
         ],
         "additionalProperties": false
       },

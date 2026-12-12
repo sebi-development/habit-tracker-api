@@ -1490,19 +1490,19 @@ export interface components {
             /** @constant */
             status: "success";
             message: string;
-            user: components["schemas"]["RegisteredUser"];
+            user: components["schemas"]["AuthUser"];
             token: string;
         };
-        RegisteredUser: {
+        AuthUser: {
             /** Format: uuid */
             id: string;
             email: string;
             username: string;
             firstName: string | null;
             lastName: string | null;
+            timezone: string;
             /** Format: date-time */
             createdAt: string;
-            timezone: string;
         };
         ValidationError: {
             error: string;
@@ -1513,18 +1513,8 @@ export interface components {
         };
         LoginResponse: {
             message: string;
-            user: components["schemas"]["LoginUser"];
+            user: components["schemas"]["AuthUser"];
             token: string;
-        };
-        LoginUser: {
-            /** Format: uuid */
-            id: string;
-            email: string;
-            username: string;
-            firstName: string | null;
-            lastName: string | null;
-            /** Format: date-time */
-            createdAt: string;
         };
         UserListResponse: {
             users: components["schemas"]["PublicUser"][];

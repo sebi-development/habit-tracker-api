@@ -3,29 +3,26 @@ import type { ZodOpenApiPathsObject } from 'zod-openapi'
 import { changePasswordSchema, insertUserSchema, loginSchema } from '../validation/auth.ts'
 import { errorResponses, json, requiredBody, secured } from './common.ts'
 
-const loginUserSchema = z.strictObject({
+const authUserSchema = z.strictObject({
   id: z.uuid(),
   email: z.string(),
   username: z.string(),
   firstName: z.string().nullable(),
   lastName: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-}).meta({ id: 'LoginUser' })
-
-const registeredUserSchema = loginUserSchema.extend({
   timezone: z.string(),
-}).meta({ id: 'RegisteredUser' })
+  createdAt: z.iso.datetime(),
+}).meta({ id: 'AuthUser' })
 
 const registerResponseSchema = z.strictObject({
   status: z.literal('success'),
   message: z.string(),
-  user: registeredUserSchema,
+  user: authUserSchema,
   token: z.string(),
 }).meta({ id: 'RegisterResponse' })
 
 const loginResponseSchema = z.strictObject({
   message: z.string(),
-  user: loginUserSchema,
+  user: authUserSchema,
   token: z.string(),
 }).meta({ id: 'LoginResponse' })
 
