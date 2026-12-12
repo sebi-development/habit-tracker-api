@@ -105,6 +105,22 @@ curl -X POST https://habit-api-6lqk.onrender.com/api/habits \
 
 Errors share one shape: `{ "error": "message" }`. Validation errors add `details` with one entry per invalid field.
 
+### OpenAPI and types for the frontend
+
+The Zod schemas that validate requests also generate an OpenAPI 3.1 document, and contract tests check that real responses match it. `pnpm api:generate` writes two files:
+
+- `generated/openapi.json`: import it into Postman or Insomnia to try the API. Outside production it is also served at `/openapi.json`.
+- `generated/api.d.ts`: TypeScript types for a client, for example with [`openapi-fetch`](https://openapi-ts.dev/openapi-fetch/):
+
+```ts
+import createClient from 'openapi-fetch'
+import type { paths } from './api'
+
+const api = createClient<paths>({ baseUrl, headers: { Authorization: `Bearer ${token}` } })
+
+const { data, error } = await api.GET('/api/habits', { params: { query: { frequency: 'daily' } } })
+```
+
 ## Getting started
 
 Requirements: Node.js 24.3 or newer, [pnpm](https://pnpm.io) and a PostgreSQL database.
@@ -145,6 +161,7 @@ Variables are validated with Zod at startup, so the app refuses to boot with a c
 | `pnpm dev` | Start with auto-reload |
 | `pnpm start` | Start for production |
 | `pnpm typecheck` | Type-check the whole project |
+| `pnpm api:generate` | Regenerate the OpenAPI document and the frontend types in `generated/` |
 | `pnpm test` | Run the whole test suite |
 | `pnpm test tags` | Run only the test files whose path contains `tags` (several names allowed) |
 | `pnpm test:unit` | Run only the unit tests (no database) |
@@ -171,7 +188,7 @@ Unit tests live in `src/test/unit` and need no database; everything else in `src
 
 Every push to `main` and every pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) in two stages:
 
-1. **Typecheck and unit tests** (no database, under a minute).
+1. **Typecheck and unit tests** (no database, under a minute). It also fails when `generated/` is out of date.
 2. **Integration tests** against a throwaway PostgreSQL 17 service container. This stage only starts when the first one passes, and it uploads the coverage report as the `coverage-report` artifact on the run's page.
 
 Node comes from `.node-version`, pnpm from `packageManager`, and `pnpm install --frozen-lockfile` fails if `pnpm-lock.yaml` doesn't match `package.json`. `devEngines` in `package.json` makes `pnpm install` refuse a Node version below the supported one.
@@ -195,12 +212,15 @@ The build installs dev dependencies because `drizzle-kit`, which applies the mig
 src/
   controllers/   request handlers (auth, habits)
   db/            Drizzle schema, connection and seed script
+  docs/          OpenAPI document: response schemas and route descriptions
   middleware/    auth, validation, error handling
   routes/        route definitions
   services/      rules shared by several controllers (completion limits)
   utils/         JWT, password hashing, error helpers
   test/          integration tests and test database helpers
 migrations/      generated SQL migrations
+generated/       OpenAPI document and client types (do not edit)
+scripts/         generates the files in generated/
 env.ts           validated environment configuration
 ```
 

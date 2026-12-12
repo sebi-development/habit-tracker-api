@@ -1,7 +1,8 @@
 import request from "supertest";
 import app from "../server.ts";
-import { addTagsToHabit, cleanupDatabase, createTestHabit, createTestTag, createTestUser } from './setup/dbHelpers.ts'
+import { addTagsToHabit, cleanupDatabase, createTestEntry, createTestHabit, createTestTag, createTestUser } from './setup/dbHelpers.ts'
 import { FREQUENCIES } from "../db/schema.ts";
+import { expectContract } from './setup/contract.ts'
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -640,6 +641,78 @@ describe('Habit Endpoints', () => {
       const responses = await Promise.all(five.map(() => complete(token, habit.id)))
 
       expect(responses.map((response) => response.status).sort()).toEqual([201, 409, 409, 409, 409])
+    })
+  })
+
+  describe('matches the OpenAPI document', () => {
+    it('GET /api/habits: 200, 400 (both shapes) and 401', async () => {
+      const { token, user } = await createTestUser()
+      const tag = await createTestTag(user.id)
+      const habit = await createTestHabit(user.id)
+      await createTestHabit(user.id)
+      await addTagsToHabit(habit.id, [tag.id])
+
+      expectContract(await request(app).get('/api/habits').set(auth(token)).expect(200))
+      expectContract(await request(app).get('/api/habits?limit=1').set(auth(token)).expect(200))
+      expectContract(await request(app).get('/api/habits?limit=0').set(auth(token)).expect(400))
+      expectContract(await request(app).get(`/api/habits?cursor=${MISSING_ID}`).set(auth(token)).expect(400))
+      expectContract(await request(app).get('/api/habits').expect(401))
+    })
+
+    it('POST /api/habits: 201, 400 (both shapes) and 401', async () => {
+      const { token } = await createTestUser()
+      const body = { name: 'Run', frequency: 'daily' }
+
+      expectContract(await request(app).post('/api/habits').set(auth(token)).send(body).expect(201))
+      expectContract(await request(app).post('/api/habits').set(auth(token)).send({}).expect(400))
+      expectContract(await request(app).post('/api/habits').set(auth(token)).send({ ...body, tagIds: [MISSING_ID] }).expect(400))
+      expectContract(await request(app).post('/api/habits').send(body).expect(401))
+    })
+
+    it('GET /api/habits/{id}: 200, 400, 401 and 404', async () => {
+      const { token, user } = await createTestUser()
+      const tag = await createTestTag(user.id)
+      const habit = await createTestHabit(user.id)
+      await addTagsToHabit(habit.id, [tag.id])
+      await createTestEntry(habit.id)
+
+      expectContract(await request(app).get(`/api/habits/${habit.id}`).set(auth(token)).expect(200))
+      expectContract(await request(app).get('/api/habits/abc').set(auth(token)).expect(400))
+      expectContract(await request(app).get(`/api/habits/${habit.id}`).expect(401))
+      expectContract(await request(app).get(`/api/habits/${MISSING_ID}`).set(auth(token)).expect(404))
+    })
+
+    it('PATCH /api/habits/{id}: 200, 400, 401 and 404', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id)
+      const body = { name: 'Walk' }
+
+      expectContract(await request(app).patch(`/api/habits/${habit.id}`).set(auth(token)).send(body).expect(200))
+      expectContract(await request(app).patch(`/api/habits/${habit.id}`).set(auth(token)).send({}).expect(400))
+      expectContract(await request(app).patch(`/api/habits/${habit.id}`).send(body).expect(401))
+      expectContract(await request(app).patch(`/api/habits/${MISSING_ID}`).set(auth(token)).send(body).expect(404))
+    })
+
+    it('DELETE /api/habits/{id}: 204, 400, 401 and 404', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id)
+
+      expectContract(await request(app).delete(`/api/habits/${habit.id}`).expect(401))
+      expectContract(await request(app).delete(`/api/habits/${habit.id}`).set(auth(token)).expect(204))
+      expectContract(await request(app).delete('/api/habits/abc').set(auth(token)).expect(400))
+      expectContract(await request(app).delete(`/api/habits/${MISSING_ID}`).set(auth(token)).expect(404))
+    })
+
+    it('POST /api/habits/{id}/complete: 201, 400, 401, 404 and 409', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id)
+      const url = `/api/habits/${habit.id}/complete`
+
+      expectContract(await request(app).post(url).set(auth(token)).expect(201))
+      expectContract(await request(app).post(url).set(auth(token)).expect(409))
+      expectContract(await request(app).post(url).set(auth(token)).send({ note: '' }).expect(400))
+      expectContract(await request(app).post(url).expect(401))
+      expectContract(await request(app).post(`/api/habits/${MISSING_ID}/complete`).set(auth(token)).expect(404))
     })
   })
 })

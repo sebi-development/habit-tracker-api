@@ -1,6 +1,7 @@
 import request from "supertest";
 import app from "../server.ts";
 import { cleanupDatabase, createTestEntry, createTestHabit, createTestUser } from './setup/dbHelpers.ts'
+import { expectContract } from './setup/contract.ts'
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -305,6 +306,49 @@ describe('Entry Endpoints', () => {
       const entry = await createTestEntry(habit.id)
 
       await request(app).patch(`/api/habits/${habit.id}/entries/${entry.id}`).set(auth(me.token)).send(body).expect(400)
+    })
+  })
+
+  describe('matches the OpenAPI document', () => {
+    it('GET /api/habits/{id}/entries: 200, 400 (both shapes), 401 and 404', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id)
+      await createTestEntry(habit.id, '2026-11-15T12:00:00Z', 'Felt good')
+      await createTestEntry(habit.id, '2026-11-16T12:00:00Z')
+      const url = `/api/habits/${habit.id}/entries`
+
+      expectContract(await request(app).get(url).set(auth(token)).expect(200))
+      expectContract(await request(app).get(`${url}?from=yesterday`).set(auth(token)).expect(400))
+      expectContract(await request(app).get(`${url}?from=2026-11-20&to=2026-11-01`).set(auth(token)).expect(400))
+      expectContract(await request(app).get(url).expect(401))
+      expectContract(await request(app).get(`/api/habits/${MISSING_ID}/entries`).set(auth(token)).expect(404))
+    })
+
+    it('PATCH /api/habits/{id}/entries/{entryId}: 200, 400, 401, 404 and 409', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id)
+      const entry = await createTestEntry(habit.id, '2026-11-15T12:00:00Z')
+      await createTestEntry(habit.id, '2026-11-16T12:00:00Z')
+      const url = `/api/habits/${habit.id}/entries/${entry.id}`
+      const body = { note: 'Felt good' }
+
+      expectContract(await request(app).patch(url).set(auth(token)).send(body).expect(200))
+      expectContract(await request(app).patch(url).set(auth(token)).send({}).expect(400))
+      expectContract(await request(app).patch(url).send(body).expect(401))
+      expectContract(await request(app).patch(`/api/habits/${habit.id}/entries/${MISSING_ID}`).set(auth(token)).send(body).expect(404))
+      expectContract(await request(app).patch(url).set(auth(token)).send({ completionDate: '2026-11-16T13:00:00Z' }).expect(409))
+    })
+
+    it('DELETE /api/habits/{id}/entries/{entryId}: 204, 400, 401 and 404', async () => {
+      const { token, user } = await createTestUser()
+      const habit = await createTestHabit(user.id)
+      const entry = await createTestEntry(habit.id)
+      const url = `/api/habits/${habit.id}/entries/${entry.id}`
+
+      expectContract(await request(app).delete(url).expect(401))
+      expectContract(await request(app).delete(url).set(auth(token)).expect(204))
+      expectContract(await request(app).delete(url).set(auth(token)).expect(404))
+      expectContract(await request(app).delete(`/api/habits/${habit.id}/entries/abc`).set(auth(token)).expect(400))
     })
   })
 })

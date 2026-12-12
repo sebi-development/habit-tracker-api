@@ -1,6 +1,7 @@
 import request from "supertest";
 import app from "../server.ts";
 import { addTagsToHabit, cleanupDatabase, createTestHabit, createTestTag, createTestUser } from './setup/dbHelpers.ts'
+import { expectContract } from './setup/contract.ts'
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 
@@ -213,6 +214,49 @@ describe('Tag Endpoints', () => {
       const response = await request(app).get(`/api/habits/${habit.id}`).set(auth(token)).expect(200)
       expect(response.body.habit.name).toBe('Run')
       expect(response.body.habit.tags).toEqual([])
+    })
+  })
+
+  describe('matches the OpenAPI document', () => {
+    const unknownId = '00000000-0000-0000-0000-000000000000'
+
+    it('GET /api/tags: 200 and 401', async () => {
+      const { token, user } = await createTestUser()
+      await createTestTag(user.id, 'Health')
+
+      expectContract(await request(app).get('/api/tags').set(auth(token)).expect(200))
+      expectContract(await request(app).get('/api/tags').expect(401))
+    })
+
+    it('POST /api/tags: 201, 400, 401 and 409', async () => {
+      const { token } = await createTestUser()
+
+      expectContract(await request(app).post('/api/tags').set(auth(token)).send({ name: 'Health' }).expect(201))
+      expectContract(await request(app).post('/api/tags').set(auth(token)).send({ name: '' }).expect(400))
+      expectContract(await request(app).post('/api/tags').send({ name: 'Health' }).expect(401))
+      expectContract(await request(app).post('/api/tags').set(auth(token)).send({ name: 'Health' }).expect(409))
+    })
+
+    it('PATCH /api/tags/{id}: 200, 400, 401, 404 and 409', async () => {
+      const { token, user } = await createTestUser()
+      await createTestTag(user.id, 'Health')
+      const tag = await createTestTag(user.id, 'Morning')
+
+      expectContract(await request(app).patch(`/api/tags/${tag.id}`).set(auth(token)).send({ color: '#112233' }).expect(200))
+      expectContract(await request(app).patch(`/api/tags/${tag.id}`).send({ name: 'x' }).expect(401))
+      expectContract(await request(app).patch('/api/tags/abc').set(auth(token)).send({ name: 'x' }).expect(400))
+      expectContract(await request(app).patch(`/api/tags/${unknownId}`).set(auth(token)).send({ name: 'x' }).expect(404))
+      expectContract(await request(app).patch(`/api/tags/${tag.id}`).set(auth(token)).send({ name: 'Health' }).expect(409))
+    })
+
+    it('DELETE /api/tags/{id}: 204, 400, 401 and 404', async () => {
+      const { token, user } = await createTestUser()
+      const tag = await createTestTag(user.id, 'Health')
+
+      expectContract(await request(app).delete(`/api/tags/${tag.id}`).expect(401))
+      expectContract(await request(app).delete(`/api/tags/${tag.id}`).set(auth(token)).expect(204))
+      expectContract(await request(app).delete('/api/tags/abc').set(auth(token)).expect(400))
+      expectContract(await request(app).delete(`/api/tags/${unknownId}`).set(auth(token)).expect(404))
     })
   })
 })

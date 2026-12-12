@@ -23,6 +23,10 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm test:unit
+      - name: Check that the generated API files are up to date
+        run: |
+          pnpm api:generate
+          git diff --exit-code generated/
 
   integration:
     name: Integration tests

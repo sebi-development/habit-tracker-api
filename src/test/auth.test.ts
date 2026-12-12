@@ -1,6 +1,7 @@
 import request from "supertest";
 import app from "../server.ts";
 import { cleanupDatabase, createTestUser } from './setup/dbHelpers.ts'
+import { expectContract } from './setup/contract.ts'
 import db from '../db/connection.ts'
 import { users } from '../db/schema.ts'
 import { eq } from 'drizzle-orm'
@@ -152,6 +153,39 @@ describe('Authentication Endpoints', () => {
       await db.delete(users).where(eq(users.id, me.user.id))
 
       await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(404)
+    })
+  })
+
+  describe('matches the OpenAPI document', () => {
+    it('POST /api/auth/register: 201, 400 (both shapes) and 409', async () => {
+      const body = { email: 'anna@example.com', username: 'anna', password: 'Test1234!', timezone: 'UTC' }
+
+      expectContract(await request(app).post('/api/auth/register').send(body).expect(201))
+      expectContract(await request(app).post('/api/auth/register').send(body).expect(409))
+      expectContract(await request(app).post('/api/auth/register').send({}).expect(400))
+      expectContract(await request(app).post('/api/auth/register').type('json').send('{ not json').expect(400))
+    })
+
+    it('POST /api/auth/login: 200, 400 and 401', async () => {
+      const { user, rawPassword } = await createTestUser()
+
+      expectContract(await request(app).post('/api/auth/login').send({ email: user.email, password: rawPassword }).expect(200))
+      expectContract(await request(app).post('/api/auth/login').send({}).expect(400))
+      expectContract(await request(app).post('/api/auth/login').send({ email: user.email, password: 'wrong' }).expect(401))
+    })
+
+    it('PUT /api/auth/password: 204, 400 (both shapes), 401 and 404', async () => {
+      const me = await createTestUser()
+      const auth = { Authorization: `Bearer ${me.token}` }
+      const body = { currentPassword: me.rawPassword, newPassword: 'BrandNew1!' }
+
+      expectContract(await request(app).put('/api/auth/password').set(auth).send({}).expect(400))
+      expectContract(await request(app).put('/api/auth/password').set(auth).send({ ...body, currentPassword: 'wrong' }).expect(400))
+      expectContract(await request(app).put('/api/auth/password').send(body).expect(401))
+      expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(204))
+
+      await db.delete(users).where(eq(users.id, me.user.id))
+      expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(404))
     })
   })
 })

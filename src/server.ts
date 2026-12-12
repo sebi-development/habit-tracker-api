@@ -10,6 +10,7 @@ import cors from 'cors'
 import { rateLimit } from 'express-rate-limit'
 import { env, isProd, isTest } from '../env.ts'
 import { errorHandler, notFound } from './middleware/errorHandler.ts'
+import { openApiDocument } from './docs/openapi.ts'
 
 const app = express()
 
@@ -30,6 +31,13 @@ app.use(morgan(isProd() ? 'combined' : 'dev', {
 
 // Before the rate limiter: platform health checks poll this constantly
 app.use('/health', healthRoutes)
+
+// Not served in production: no need to hand out a map of every route
+if (!isProd()) {
+  app.get('/openapi.json', (req, res) => {
+    res.json(openApiDocument)
+  })
+}
 
 const apiLimiter = rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
