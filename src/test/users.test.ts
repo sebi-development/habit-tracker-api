@@ -2,8 +2,9 @@ import request from "supertest";
 import app from "../server.ts";
 import { eq } from 'drizzle-orm'
 import db from '../db/connection.ts'
-import { entries, habits, tags } from '../db/schema.ts'
+import { entries, habits, tags, users } from '../db/schema.ts'
 import { cleanupDatabase, createTestEntry, createTestHabit, createTestTag, createTestUser } from './setup/dbHelpers.ts'
+import { expectContract } from './setup/contract.ts'
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -248,6 +249,57 @@ describe('User Endpoints', () => {
       const me = await createTestUser()
 
       await request(app).delete(`/api/users/${me.user.id}`).send({ currentPassword: me.rawPassword }).expect(401)
+    })
+  })
+
+  describe('matches the OpenAPI document', () => {
+    it('GET /api/users: 200, 400 and 401', async () => {
+      const me = await createTestUser()
+
+      expectContract(await request(app).get('/api/users').set(auth(me.token)).expect(200))
+      expectContract(await request(app).get('/api/users?limit=0').set(auth(me.token)).expect(400))
+      expectContract(await request(app).get('/api/users').expect(401))
+    })
+
+    it('GET /api/users/{id}: 200 (me and someone else), 400, 401 and 404', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+
+      expectContract(await request(app).get(`/api/users/${me.user.id}`).set(auth(me.token)).expect(200))
+      expectContract(await request(app).get(`/api/users/${other.user.id}`).set(auth(me.token)).expect(200))
+      expectContract(await request(app).get('/api/users/abc').set(auth(me.token)).expect(400))
+      expectContract(await request(app).get(`/api/users/${me.user.id}`).expect(401))
+      expectContract(await request(app).get(`/api/users/${MISSING_ID}`).set(auth(me.token)).expect(404))
+    })
+
+    it('PUT /api/users/{id}: 200, 400, 401, 403, 404 and 409', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+      const url = `/api/users/${me.user.id}`
+      const body = { firstName: 'Anna' }
+
+      expectContract(await request(app).put(url).set(auth(me.token)).send(body).expect(200))
+      expectContract(await request(app).put(url).set(auth(me.token)).send({}).expect(400))
+      expectContract(await request(app).put(url).send(body).expect(401))
+      expectContract(await request(app).put(`/api/users/${other.user.id}`).set(auth(me.token)).send(body).expect(403))
+      expectContract(await request(app).put(url).set(auth(me.token)).send({ username: other.user.username }).expect(409))
+
+      await db.delete(users).where(eq(users.id, me.user.id))
+      expectContract(await request(app).put(url).set(auth(me.token)).send(body).expect(404))
+    })
+
+    it('DELETE /api/users/{id}: 204, 400 (both shapes), 401, 403 and 404', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+      const url = `/api/users/${me.user.id}`
+      const body = { currentPassword: me.rawPassword }
+
+      expectContract(await request(app).delete(url).set(auth(me.token)).send({}).expect(400))
+      expectContract(await request(app).delete(url).set(auth(me.token)).send({ currentPassword: 'wrong' }).expect(400))
+      expectContract(await request(app).delete(url).send(body).expect(401))
+      expectContract(await request(app).delete(`/api/users/${other.user.id}`).set(auth(me.token)).send(body).expect(403))
+      expectContract(await request(app).delete(url).set(auth(me.token)).send(body).expect(204))
+      expectContract(await request(app).delete(url).set(auth(me.token)).send(body).expect(404))
     })
   })
 })

@@ -14,7 +14,7 @@ export type EntryParams = z.infer<typeof entryParamsSchema>
 export const entryFieldsSchema = z.object({
   note: z.string().trim().min(1, 'Note cannot be empty').max(500),
   // z.string() first: z.coerce.date() alone turns null into 1 January 1970
-  completionDate: z.string().pipe(z.coerce.date())
+  completionDate: z.string().meta({ format: 'date-time' }).pipe(z.coerce.date())
     .refine((date) => date <= new Date(), 'Completion date cannot be in the future'),
 })
 

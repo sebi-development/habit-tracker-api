@@ -44,7 +44,6 @@ const flattenTags = <T extends { habitTags: { tag: unknown }[] }>(
 })
 
 
-
 export const createHabit = async (
   req: AuthenticatedRequest<{}, unknown, CreateHabitInput>,
   res: Response

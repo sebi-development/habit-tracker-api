@@ -71,6 +71,7 @@ export const login = async (req: Request<unknown, unknown, LoginInput>, res: Res
       username: user.username,
       firstName: user.firstName,
       lastName: user.lastName,
+      timezone: user.timezone,
       createdAt: user.createdAt
     },
     token

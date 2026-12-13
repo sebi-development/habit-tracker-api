@@ -1,6 +1,7 @@
 import request from 'supertest'
 import app from '../server.ts'
 import { cleanupDatabase, createTestEntry, createTestHabit, createTestUser } from './setup/dbHelpers.ts'
+import { expectContract } from './setup/contract.ts'
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 const MISSING_ID = '00000000-0000-0000-0000-000000000000'
@@ -89,5 +90,18 @@ describe('GET /api/habits/:id/stats', () => {
 
     await request(app).get('/api/habits/abc/stats').set(auth(me.token)).expect(400)
     await request(app).get(`/api/habits/${MISSING_ID}/stats`).expect(401)
+  })
+
+  it('should match the OpenAPI document: 200, 400, 401 and 404', async () => {
+    const me = await createTestUser()
+    const habit = await createTestHabit(me.user.id)
+    const url = `/api/habits/${habit.id}/stats`
+
+    expectContract(await request(app).get(url).set(auth(me.token)).expect(200)) // lastCompletedAt: null
+    await createTestEntry(habit.id)
+    expectContract(await request(app).get(url).set(auth(me.token)).expect(200))
+    expectContract(await request(app).get('/api/habits/abc/stats').set(auth(me.token)).expect(400))
+    expectContract(await request(app).get(url).expect(401))
+    expectContract(await request(app).get(`/api/habits/${MISSING_ID}/stats`).set(auth(me.token)).expect(404))
   })
 })
