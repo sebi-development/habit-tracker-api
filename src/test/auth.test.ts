@@ -3,7 +3,9 @@ import app from "../server.ts";
 import { cleanupDatabase, createTestUser } from './setup/dbHelpers.ts'
 import { expectContract } from './setup/contract.ts'
 import db from '../db/connection.ts'
-import { users } from '../db/schema.ts'
+import { sessions, users } from '../db/schema.ts'
+import { createSession } from '../services/sessions.ts'
+import { generateToken, type JwtPayload } from '../utils/jwt.ts'
 import { eq } from 'drizzle-orm'
 
 describe('Authentication Endpoints', () => {
@@ -158,11 +160,71 @@ describe('Authentication Endpoints', () => {
       await request(app).put('/api/auth/password').send({ currentPassword: 'x', newPassword }).expect(401)
     })
 
-    it('should return 404 when the account no longer exists', async () => {
+    it('should return 401 when the account no longer exists', async () => {
       const me = await createTestUser()
       await db.delete(users).where(eq(users.id, me.user.id))
 
-      await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(404)
+      await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(401)
+    })
+  })
+
+  describe('sessions', () => {
+    const profile = (userId: string, token: string) =>
+      request(app).get(`/api/users/${userId}`).set({ Authorization: `Bearer ${token}` })
+
+    const tokenFor = ({ id, email, username }: { id: string; email: string; username: string }, sid: string) =>
+      generateToken({ id, email, username, sid })
+
+    it('should reject only the token whose session was deleted', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phoneSid = await createSession(db, user.id)
+      const phone = await tokenFor(user, phoneSid)
+      await profile(user.id, phone).expect(200)
+
+      await db.delete(sessions).where(eq(sessions.id, phoneSid))
+
+      await profile(user.id, phone).expect(401)
+      await profile(user.id, laptop).expect(200)
+    })
+
+    it('should log out my other devices, and nobody else, when I change my password', async () => {
+      const { user, token: laptop, rawPassword } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id))
+      const other = await createTestUser()
+
+      await request(app)
+        .put('/api/auth/password')
+        .set({ Authorization: `Bearer ${laptop}` })
+        .send({ currentPassword: rawPassword, newPassword: 'BrandNew1!' })
+        .expect(204)
+
+      await profile(user.id, phone).expect(401)
+      await profile(user.id, laptop).expect(200)
+      await profile(other.user.id, other.token).expect(200)
+    })
+
+    it('should log out this device only', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id))
+
+      await request(app).post('/api/auth/logout').set({ Authorization: `Bearer ${phone}` }).expect(204)
+
+      await profile(user.id, phone).expect(401)
+      await profile(user.id, laptop).expect(200)
+    })
+
+    it('should reject a token whose session has expired', async () => {
+      const { user, token } = await createTestUser()
+      await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.userId, user.id))
+
+      await profile(user.id, token).expect(401)
+    })
+
+    it('should reject a token issued before sessions existed', async () => {
+      const { user } = await createTestUser()
+      const token = await generateToken({ id: user.id, email: user.email, username: user.username } as JwtPayload)
+
+      await profile(user.id, token).expect(401)
     })
   })
 
@@ -184,7 +246,14 @@ describe('Authentication Endpoints', () => {
       expectContract(await request(app).post('/api/auth/login').send({ email: user.email, password: 'wrong' }).expect(401))
     })
 
-    it('PUT /api/auth/password: 204, 400 (both shapes), 401 and 404', async () => {
+    it('POST /api/auth/logout: 204 and 401', async () => {
+      const auth = { Authorization: `Bearer ${(await createTestUser()).token}` }
+
+      expectContract(await request(app).post('/api/auth/logout').set(auth).expect(204))
+      expectContract(await request(app).post('/api/auth/logout').set(auth).expect(401))
+    })
+
+    it('PUT /api/auth/password: 204, 400 (both shapes) and 401', async () => {
       const me = await createTestUser()
       const auth = { Authorization: `Bearer ${me.token}` }
       const body = { currentPassword: me.rawPassword, newPassword: 'BrandNew1!' }
@@ -195,7 +264,7 @@ describe('Authentication Endpoints', () => {
       expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(204))
 
       await db.delete(users).where(eq(users.id, me.user.id))
-      expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(404))
+      expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(401))
     })
   })
 })

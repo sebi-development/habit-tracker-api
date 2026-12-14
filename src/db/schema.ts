@@ -13,7 +13,7 @@ export const users = pgTable('users', {
   password: varchar('password', { length: 255 }).notNull(),
   firstName: varchar('first_name', { length: 50 }),
   lastName: varchar('last_name', { length: 50 }),
-  timezone: varchar('timezone', {length: 64}).default('UTC').notNull(),
+  timezone: varchar('timezone', { length: 64 }).default('UTC').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 })
@@ -42,6 +42,17 @@ export const entries = pgTable('entries', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index('entries_habit_id_completion_date_idx').on(table.habitId, table.completionDate.desc().nullsFirst()),
+])
+
+export const sessions = pgTable('sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  userId: uuid('user_id').references(() => users.id, {
+    onDelete: 'cascade'
+  }).notNull()
+}, (table) => [
+  index('sessions_user_id_idx').on(table.userId),
 ])
 
 export const tags = pgTable('tags', {
@@ -73,7 +84,8 @@ export const habitTags = pgTable('habit_tags', {
 
 export const userRelations = relations(users, ({ many }) => ({
   habits: many(habits),
-  tags: many(tags)
+  tags: many(tags),
+  sessions: many(sessions)
 }))
 
 export const habitsRelations = relations(habits, ({ one, many }) => ({
@@ -90,6 +102,10 @@ export const entriesRelations = relations(entries, ({ one }) => ({
     fields: [entries.habitId],
     references: [habits.id]
   }),
+}))
+
+export const sessionsRelations = relations(sessions, ({ one }) => ({
+  user: one(users, { fields: [sessions.userId], references: [users.id] })
 }))
 
 export const tagsRelations = relations(tags, ({ one, many }) => ({
@@ -113,5 +129,6 @@ export type NewUser = typeof users.$inferInsert
 export type Habit = typeof habits.$inferSelect
 export type NewHabit = typeof habits.$inferInsert
 export type Entry = typeof entries.$inferSelect
+export type Session = typeof sessions.$inferSelect
 export type Tag = typeof tags.$inferSelect
 export type HabitTag = typeof habitTags.$inferSelect

@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm'
 import { execSync } from 'node:child_process'
 import db from '../../db/connection.ts'
-import { users, habits, entries, tags, habitTags, frequencyEnum } from '../../db/schema.ts'
+import { users, habits, entries, tags, habitTags, sessions, frequencyEnum } from '../../db/schema.ts'
 import { env } from '../../../env.ts'
 
 // Every table in schema.ts. CASCADE handles foreign keys, so order doesn't matter.
-const tables = [entries, habitTags, habits, tags, users]
+const tables = [entries, habitTags, habits, tags, sessions, users]
 
 const dropAllTables = async () => {
   for (const table of tables) {

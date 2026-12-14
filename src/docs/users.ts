@@ -86,7 +86,7 @@ export const userPaths = {
     delete: {
       tags: ['Users'],
       summary: 'Delete my account',
-      description: 'Confirmed with the current password. Deletes all habits, completions and tags too.',
+      description: 'Confirmed with the current password. Deletes all habits, completions and tags too, and logs out every device.',
       security: secured,
       requestParams: { path: userParamsSchema },
       requestBody: requiredBody(deleteUserSchema),

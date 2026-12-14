@@ -45,7 +45,8 @@ This table is an overview. The full reference, with every request, response and 
 | GET | `/health/ready` | no | Readiness check: 200 if the database is reachable, 503 if not |
 | POST | `/api/auth/register` | no | Create an account, returns the user and a token |
 | POST | `/api/auth/login` | no | Log in with `email` or `username` plus `password` |
-| PUT | `/api/auth/password` | yes | Change your password with `currentPassword` and `newPassword` (204) |
+| POST | `/api/auth/logout` | yes | Log out this device; its token stops working right away (204) |
+| PUT | `/api/auth/password` | yes | Change your password with `currentPassword` and `newPassword`; logs out your other devices (204) |
 | GET | `/api/habits` | yes | List your habits with their tags. Filter, sort and page through them (see below) |
 | POST | `/api/habits` | yes | Create a habit; `frequency` is `daily`, `weekly` or `monthly`; optional `tagIds` (your own tags) |
 | GET | `/api/habits/:id` | yes | One habit with its tags and its 30 most recent completions |

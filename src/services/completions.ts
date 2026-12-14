@@ -6,7 +6,7 @@ import { HTTP } from '../utils/httpStatus.ts'
 import { ownedBy } from '../utils/ownership.ts'
 import { addPeriods, startOfPeriod } from '../utils/periods.ts'
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 // The lock makes completions of one habit take turns, so a count made after it can't be stale
 export const lockOwnHabit = async (tx: Transaction, habitId: string, userId: string) => {

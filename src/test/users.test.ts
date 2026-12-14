@@ -203,13 +203,13 @@ describe('User Endpoints', () => {
         .expect(401)
     })
 
-    it('should return 404 when the same token is used again after the deletion', async () => {
+    it('should return 401 when the same token is used again after the deletion', async () => {
       const me = await createTestUser()
       const remove = () =>
         request(app).delete(`/api/users/${me.user.id}`).set(auth(me.token)).send({ currentPassword: me.rawPassword })
 
       await remove().expect(204)
-      await remove().expect(404)
+      await remove().expect(401)
     })
 
     it('should return 403 for someone else\'s account and keep it', async () => {
@@ -272,7 +272,7 @@ describe('User Endpoints', () => {
       expectContract(await request(app).get(`/api/users/${MISSING_ID}`).set(auth(me.token)).expect(404))
     })
 
-    it('PUT /api/users/{id}: 200, 400, 401, 403, 404 and 409', async () => {
+    it('PUT /api/users/{id}: 200, 400, 401, 403 and 409', async () => {
       const me = await createTestUser()
       const other = await createTestUser()
       const url = `/api/users/${me.user.id}`
@@ -285,10 +285,10 @@ describe('User Endpoints', () => {
       expectContract(await request(app).put(url).set(auth(me.token)).send({ username: other.user.username }).expect(409))
 
       await db.delete(users).where(eq(users.id, me.user.id))
-      expectContract(await request(app).put(url).set(auth(me.token)).send(body).expect(404))
+      expectContract(await request(app).put(url).set(auth(me.token)).send(body).expect(401))
     })
 
-    it('DELETE /api/users/{id}: 204, 400 (both shapes), 401, 403 and 404', async () => {
+    it('DELETE /api/users/{id}: 204, 400 (both shapes), 401 and 403', async () => {
       const me = await createTestUser()
       const other = await createTestUser()
       const url = `/api/users/${me.user.id}`
@@ -299,7 +299,7 @@ describe('User Endpoints', () => {
       expectContract(await request(app).delete(url).send(body).expect(401))
       expectContract(await request(app).delete(`/api/users/${other.user.id}`).set(auth(me.token)).send(body).expect(403))
       expectContract(await request(app).delete(url).set(auth(me.token)).send(body).expect(204))
-      expectContract(await request(app).delete(url).set(auth(me.token)).send(body).expect(404))
+      expectContract(await request(app).delete(url).set(auth(me.token)).send(body).expect(401))
     })
   })
 })

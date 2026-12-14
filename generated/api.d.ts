@@ -222,6 +222,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log out this device
+         * @description Ends the session behind this token, so the token stops working right away. Other devices stay logged in.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Logged out */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, invalid or expired token, or the session was logged out */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/password": {
         parameters: {
             query?: never;
@@ -232,7 +278,7 @@ export interface paths {
         get?: never;
         /**
          * Change my password
-         * @description The new password must differ from the current one. Existing tokens stay valid.
+         * @description The new password must differ from the current one. Logs out all your other devices; this one stays logged in.
          */
         put: {
             parameters: {
@@ -266,7 +312,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -334,7 +380,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -393,7 +439,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -457,7 +503,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -498,7 +544,7 @@ export interface paths {
         post?: never;
         /**
          * Delete my account
-         * @description Confirmed with the current password. Deletes all habits, completions and tags too.
+         * @description Confirmed with the current password. Deletes all habits, completions and tags too, and logs out every device.
          */
         delete: {
             parameters: {
@@ -533,7 +579,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -613,7 +659,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -667,7 +713,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -724,7 +770,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -777,7 +823,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -844,7 +890,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -906,7 +952,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -984,7 +1030,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1063,7 +1109,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1130,7 +1176,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1194,7 +1240,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1254,7 +1300,7 @@ export interface paths {
                         "application/json": components["schemas"]["TagListResponse"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1304,7 +1350,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1371,7 +1417,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1433,7 +1479,7 @@ export interface paths {
                         "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
                     };
                 };
-                /** @description Missing, invalid or expired token */
+                /** @description Missing, invalid or expired token, or the session was logged out */
                 401: {
                     headers: {
                         [name: string]: unknown;

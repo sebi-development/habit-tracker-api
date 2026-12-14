@@ -53,11 +53,23 @@ export const authPaths = {
       },
     },
   },
+  '/api/auth/logout': {
+    post: {
+      tags: ['Auth'],
+      summary: 'Log out this device',
+      description: 'Ends the session behind this token, so the token stops working right away. Other devices stay logged in.',
+      security: secured,
+      responses: {
+        '204': { description: 'Logged out' },
+        '401': errorResponses.unauthorized,
+      },
+    },
+  },
   '/api/auth/password': {
     put: {
       tags: ['Auth'],
       summary: 'Change my password',
-      description: 'The new password must differ from the current one. Existing tokens stay valid.',
+      description: 'The new password must differ from the current one. Logs out all your other devices; this one stays logged in.',
       security: secured,
       requestBody: requiredBody(changePasswordSchema),
       responses: {
