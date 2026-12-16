@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, timestamp, text, boolean, integer, index, uniqueIndex, pgEnum } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, varchar, timestamp, text, boolean, integer, index, uniqueIndex, pgEnum, inet } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
 
 export const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const
@@ -46,8 +46,10 @@ export const entries = pgTable('entries', {
 
 export const sessions = pgTable('sessions', {
   id: uuid('id').primaryKey().defaultRandom(),
+  ip: inet('ip'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  userAgent: text('user_agent').notNull(),
   userId: uuid('user_id').references(() => users.id, {
     onDelete: 'cascade'
   }).notNull()

@@ -9,6 +9,8 @@ import { createSession } from "../../services/sessions.ts";
 // (Date.now() + Math.random() could repeat; a UUID can't.)
 const uniqueSuffix = () => randomUUID().slice(0, 8)
 
+export const testDevice = { userAgent: 'test-agent', ip: '127.0.0.1' }
+
 export const createTestUser = async (userData: Partial<NewUser> = {}) => {
   const suffix = uniqueSuffix()
   const defaultData = {
@@ -35,7 +37,7 @@ export const createTestUser = async (userData: Partial<NewUser> = {}) => {
     id: user.id,
     email: user.email,
     username: user.username,
-    sid: await createSession(db, user.id)
+    sid: await createSession(db, user.id, testDevice)
   })
 
   // rawPassword = the plain text, because user.password is only the hash

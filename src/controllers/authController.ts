@@ -8,7 +8,7 @@ import { comparePasswords, hashPassword } from '../utils/passwords.ts'
 import { AppError } from '../utils/errors.ts'
 import { and, eq, ne } from 'drizzle-orm'
 import { HTTP } from '../utils/httpStatus.ts'
-import { createSession } from '../services/sessions.ts'
+import { createSession, deviceOf } from '../services/sessions.ts'
 
 export const register = async (req: Request<unknown, unknown, RegisterInput>, res: Response) => {
   const { email, username, password, firstName, lastName, timezone } = req.body
@@ -32,7 +32,7 @@ export const register = async (req: Request<unknown, unknown, RegisterInput>, re
       createdAt: users.createdAt
     })
 
-    const sid = await createSession(tx, user.id)
+    const sid = await createSession(tx, user.id, deviceOf(req))
 
     return { user, sid }
   })
@@ -69,7 +69,7 @@ export const login = async (req: Request<unknown, unknown, LoginInput>, res: Res
     id: user.id,
     email: user.email,
     username: user.username,
-    sid: await createSession(db, user.id)
+    sid: await createSession(db, user.id, deviceOf(req))
   })
 
   res.json({
