@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import db from "../../db/connection.ts";
-import { users, habits, entries, tags, habitTags, type NewUser, type NewHabit } from "../../db/schema.ts";
+import { users, habits, entries, tags, habitTags, sessions, type NewUser, type NewHabit } from "../../db/schema.ts";
 import { generateToken } from "../../utils/jwt.ts";
 import { hashPassword } from "../../utils/passwords.ts"
+import { createSession } from "../../services/sessions.ts";
 
 // Unique per call, so tests never collide on the unique email/username columns.
 // (Date.now() + Math.random() could repeat; a UUID can't.)
 const uniqueSuffix = () => randomUUID().slice(0, 8)
+
+export const testDevice = { userAgent: 'test-agent', ip: '127.0.0.1' }
 
 export const createTestUser = async (userData: Partial<NewUser> = {}) => {
   const suffix = uniqueSuffix()
@@ -33,7 +36,8 @@ export const createTestUser = async (userData: Partial<NewUser> = {}) => {
   const token = await generateToken({
     id: user.id,
     email: user.email,
-    username: user.username
+    username: user.username,
+    sid: await createSession(db, user.id, testDevice)
   })
 
   // rawPassword = the plain text, because user.password is only the hash
@@ -89,5 +93,6 @@ export const cleanupDatabase = async () => {
   await db.delete(habitTags)
   await db.delete(habits)
   await db.delete(tags)
+  await db.delete(sessions)
   await db.delete(users)
 }

@@ -19,7 +19,7 @@ export const secured = [{ bearerAuth: [] }]
 export const errorResponses = {
   // `details` only comes from the Zod middleware; malformed JSON and controller checks send just `error`
   badRequest: { description: 'Invalid input', content: json(z.union([validationErrorSchema, errorSchema])) },
-  unauthorized: { description: 'Missing, invalid or expired token', content: json(errorSchema) },
+  unauthorized: { description: 'Missing, invalid or expired token, or the session was logged out', content: json(errorSchema) },
   forbidden: { description: 'Not allowed for this user', content: json(errorSchema) },
   notFound: { description: 'Not found (or not yours)', content: json(errorSchema) },
   conflict: { description: 'Conflict with existing data', content: json(errorSchema) },

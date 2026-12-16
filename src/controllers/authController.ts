@@ -1,39 +1,47 @@
 import type { Request, Response } from 'express'
 import db from '../db/connection.ts'
-import { users } from '../db/schema.ts'
+import { sessions, users, type User } from '../db/schema.ts'
 import type { ChangePasswordInput, RegisterInput, LoginInput } from '../validation/auth.ts'
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import { generateToken } from '../utils/jwt.ts'
 import { comparePasswords, hashPassword } from '../utils/passwords.ts'
 import { AppError } from '../utils/errors.ts'
-import { eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { HTTP } from '../utils/httpStatus.ts'
+import { createSession, deviceOf } from '../services/sessions.ts'
 
 export const register = async (req: Request<unknown, unknown, RegisterInput>, res: Response) => {
   const { email, username, password, firstName, lastName, timezone } = req.body
   const hashedPassword = await hashPassword(password)
 
-  const [user] = await db.insert(users).values({
-    email,
-    username,
-    firstName,
-    lastName,
-    timezone,
-    password: hashedPassword
-  }).returning({
-    id: users.id,
-    email: users.email,
-    username: users.username,
-    firstName: users.firstName,
-    lastName: users.lastName,
-    timezone: users.timezone,
-    createdAt: users.createdAt
+  const { user, sid } = await db.transaction(async (tx) => {
+    const [user] = await tx.insert(users).values({
+      email,
+      username,
+      firstName,
+      lastName,
+      timezone,
+      password: hashedPassword
+    }).returning({
+      id: users.id,
+      email: users.email,
+      username: users.username,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      timezone: users.timezone,
+      createdAt: users.createdAt
+    })
+
+    const sid = await createSession(tx, user.id, deviceOf(req))
+
+    return { user, sid }
   })
 
   const token = await generateToken({
     id: user.id,
     email: user.email,
-    username: user.username
+    username: user.username,
+    sid
   })
 
   res.status(HTTP.CREATED).json({
@@ -60,7 +68,8 @@ export const login = async (req: Request<unknown, unknown, LoginInput>, res: Res
   const token = await generateToken({
     id: user.id,
     email: user.email,
-    username: user.username
+    username: user.username,
+    sid: await createSession(db, user.id, deviceOf(req))
   })
 
   res.json({
@@ -94,11 +103,24 @@ export const changePassword = async (req: AuthenticatedRequest<unknown, unknown,
   if (!(await comparePasswords(currentPassword, user.password))) {
     throw new AppError(HTTP.BAD_REQUEST, 'Current password is incorrect')
   }
+  const hashedPassword = await hashPassword(newPassword)
 
-  await db
-    .update(users)
-    .set({ password: await hashPassword(newPassword), updatedAt: new Date() })
-    .where(eq(users.id, userId))
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ password: hashedPassword, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+    await tx.delete(sessions).where(and(
+      eq(sessions.userId, userId),
+      ne(sessions.id, req.user!.sid)
+    ))
+  })
+
+  res.status(HTTP.NO_CONTENT).send()
+}
+
+export const logout = async (req: AuthenticatedRequest, res: Response) => {
+  await db.delete(sessions).where(eq(sessions.id, req.user!.sid))
 
   res.status(HTTP.NO_CONTENT).send()
 }

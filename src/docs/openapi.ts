@@ -1,5 +1,6 @@
 import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi'
 import { authPaths } from './auth.ts'
+import { sessionPaths } from './sessions.ts'
 import { entryPaths } from './entries.ts'
 import { habitPaths } from './habits.ts'
 import { healthPaths } from './health.ts'
@@ -10,6 +11,7 @@ import { userPaths } from './users.ts'
 export const paths = {
   ...healthPaths,
   ...authPaths,
+  ...sessionPaths,
   ...userPaths,
   ...habitPaths,
   ...entryPaths,

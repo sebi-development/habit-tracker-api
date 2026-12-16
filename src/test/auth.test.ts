@@ -158,11 +158,11 @@ describe('Authentication Endpoints', () => {
       await request(app).put('/api/auth/password').send({ currentPassword: 'x', newPassword }).expect(401)
     })
 
-    it('should return 404 when the account no longer exists', async () => {
+    it('should return 401 when the account no longer exists', async () => {
       const me = await createTestUser()
       await db.delete(users).where(eq(users.id, me.user.id))
 
-      await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(404)
+      await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(401)
     })
   })
 
@@ -184,7 +184,14 @@ describe('Authentication Endpoints', () => {
       expectContract(await request(app).post('/api/auth/login').send({ email: user.email, password: 'wrong' }).expect(401))
     })
 
-    it('PUT /api/auth/password: 204, 400 (both shapes), 401 and 404', async () => {
+    it('POST /api/auth/logout: 204 and 401', async () => {
+      const auth = { Authorization: `Bearer ${(await createTestUser()).token}` }
+
+      expectContract(await request(app).post('/api/auth/logout').set(auth).expect(204))
+      expectContract(await request(app).post('/api/auth/logout').set(auth).expect(401))
+    })
+
+    it('PUT /api/auth/password: 204, 400 (both shapes) and 401', async () => {
       const me = await createTestUser()
       const auth = { Authorization: `Bearer ${me.token}` }
       const body = { currentPassword: me.rawPassword, newPassword: 'BrandNew1!' }
@@ -195,7 +202,7 @@ describe('Authentication Endpoints', () => {
       expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(204))
 
       await db.delete(users).where(eq(users.id, me.user.id))
-      expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(404))
+      expectContract(await request(app).put('/api/auth/password').set(auth).send(body).expect(401))
     })
   })
 })
