@@ -339,6 +339,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my logged-in devices
+         * @description Active sessions only, newest first. `current` marks the device making this request. Device names come from the User-Agent header, which the client controls: for display only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description My devices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionListResponse"];
+                    };
+                };
+                /** @description Missing, invalid or expired token, or the session was logged out */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -1561,6 +1609,25 @@ export interface components {
             message: string;
             user: components["schemas"]["AuthUser"];
             token: string;
+        };
+        SessionListResponse: {
+            sessions: components["schemas"]["Session"][];
+        };
+        Session: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            os: "iOS" | "Android" | "macOS" | "Windows" | "ChromeOS" | "Linux" | "Unknown";
+            /** @enum {string} */
+            browser: "Edge" | "Opera" | "Samsung Internet" | "Firefox" | "Chrome" | "Safari" | "Unknown";
+            /** @enum {string} */
+            type: "mobile" | "tablet" | "desktop" | "unknown";
+            ip: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            current: boolean;
         };
         UserListResponse: {
             users: components["schemas"]["PublicUser"][];

@@ -1,6 +1,10 @@
-export type Os = 'iOS' | 'Android' | 'macOS' | 'Windows' | 'ChromeOS' | 'Linux' | 'Unknown'
-export type Browser = 'Edge' | 'Opera' | 'Samsung Internet' | 'Firefox' | 'Chrome' | 'Safari' | 'Unknown'
-export type DeviceType = 'mobile' | 'tablet' | 'desktop' | 'unknown'
+export const OSES = ['iOS', 'Android', 'macOS', 'Windows', 'ChromeOS', 'Linux', 'Unknown'] as const
+export const BROWSERS = ['Edge', 'Opera', 'Samsung Internet', 'Firefox', 'Chrome', 'Safari', 'Unknown'] as const
+export const DEVICE_TYPES = ['mobile', 'tablet', 'desktop', 'unknown'] as const
+
+export type Os = (typeof OSES)[number]
+export type Browser = (typeof BROWSERS)[number]
+export type DeviceType = (typeof DEVICE_TYPES)[number]
 
 export interface ParsedDevice {
   os: Os

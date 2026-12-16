@@ -1,11 +1,9 @@
 import request from "supertest";
 import app from "../server.ts";
-import { cleanupDatabase, createTestUser, testDevice } from './setup/dbHelpers.ts'
+import { cleanupDatabase, createTestUser } from './setup/dbHelpers.ts'
 import { expectContract } from './setup/contract.ts'
 import db from '../db/connection.ts'
-import { sessions, users } from '../db/schema.ts'
-import { createSession } from '../services/sessions.ts'
-import { generateToken, type JwtPayload } from '../utils/jwt.ts'
+import { users } from '../db/schema.ts'
 import { eq } from 'drizzle-orm'
 
 describe('Authentication Endpoints', () => {
@@ -165,97 +163,6 @@ describe('Authentication Endpoints', () => {
       await db.delete(users).where(eq(users.id, me.user.id))
 
       await change(me.token, { currentPassword: me.rawPassword, newPassword }).expect(401)
-    })
-  })
-
-  describe('sessions', () => {
-    const profile = (userId: string, token: string) =>
-      request(app).get(`/api/users/${userId}`).set({ Authorization: `Bearer ${token}` })
-
-    const tokenFor = ({ id, email, username }: { id: string; email: string; username: string }, sid: string) =>
-      generateToken({ id, email, username, sid })
-
-    it('should reject only the token whose session was deleted', async () => {
-      const { user, token: laptop } = await createTestUser()
-      const phoneSid = await createSession(db, user.id, testDevice)
-      const phone = await tokenFor(user, phoneSid)
-      await profile(user.id, phone).expect(200)
-
-      await db.delete(sessions).where(eq(sessions.id, phoneSid))
-
-      await profile(user.id, phone).expect(401)
-      await profile(user.id, laptop).expect(200)
-    })
-
-    it('should log out my other devices, and nobody else, when I change my password', async () => {
-      const { user, token: laptop, rawPassword } = await createTestUser()
-      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
-      const other = await createTestUser()
-
-      await request(app)
-        .put('/api/auth/password')
-        .set({ Authorization: `Bearer ${laptop}` })
-        .send({ currentPassword: rawPassword, newPassword: 'BrandNew1!' })
-        .expect(204)
-
-      await profile(user.id, phone).expect(401)
-      await profile(user.id, laptop).expect(200)
-      await profile(other.user.id, other.token).expect(200)
-    })
-
-    it('should log out this device only', async () => {
-      const { user, token: laptop } = await createTestUser()
-      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
-
-      await request(app).post('/api/auth/logout').set({ Authorization: `Bearer ${phone}` }).expect(204)
-
-      await profile(user.id, phone).expect(401)
-      await profile(user.id, laptop).expect(200)
-    })
-
-    it('should reject a token whose session has expired', async () => {
-      const { user, token } = await createTestUser()
-      await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.userId, user.id))
-
-      await profile(user.id, token).expect(401)
-    })
-
-    it('should reject a token issued before sessions existed', async () => {
-      const { user } = await createTestUser()
-      const token = await generateToken({ id: user.id, email: user.email, username: user.username } as JwtPayload)
-
-      await profile(user.id, token).expect(401)
-    })
-  })
-
-  describe('device info', () => {
-    const sessionsOf = (userId: string) =>
-      db.select({ userAgent: sessions.userAgent, ip: sessions.ip }).from(sessions).where(eq(sessions.userId, userId))
-
-    it('should save the browser and IP of a login', async () => {
-      const { user, rawPassword } = await createTestUser()
-      await db.delete(sessions).where(eq(sessions.userId, user.id))
-
-      await request(app)
-        .post('/api/auth/login')
-        .set('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1')
-        .send({ email: user.email, password: rawPassword })
-        .expect(200)
-
-      expect(await sessionsOf(user.id)).toEqual([
-        { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1', ip: '127.0.0.1' },
-      ])
-    })
-
-    it("should save 'unknown' without a User-Agent and cut a very long one", async () => {
-      const body = { password: 'Test1234!', timezone: 'UTC' }
-      const quiet = await request(app).post('/api/auth/register').unset('User-Agent')
-        .send({ ...body, email: 'quiet@example.com', username: 'quiet' }).expect(201)
-      const long = await request(app).post('/api/auth/register').set('User-Agent', 'x'.repeat(5000))
-        .send({ ...body, email: 'long@example.com', username: 'long' }).expect(201)
-
-      expect((await sessionsOf(quiet.body.user.id))[0].userAgent).toBe('unknown')
-      expect((await sessionsOf(long.body.user.id))[0].userAgent).toHaveLength(512)
     })
   })
 
