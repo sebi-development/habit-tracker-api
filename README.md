@@ -31,6 +31,7 @@ The focus of the project is a production-style backend: end-to-end type safety, 
 - **Tags:** every tag belongs to one user, and names are unique per user (two users can both have "Health"). A habit can only use your own tags: a tag id that is unknown, deleted or someone else's gets the same `400`, so tag ids can't be probed.
 - **Safe writes:** multi-table changes (a habit and its tags) run in a transaction.
 - **Privacy:** other users only ever see your `id`, `username` and join date. Email and name are visible to you alone, and the password hash is never selected from the database.
+- **Background jobs:** a small scheduler runs maintenance work, such as deleting expired sessions, at most once per interval even with several instances running. See [Background jobs](#background-jobs).
 - **Production hardening:** per-IP rate limits (stricter on `/api/auth`), request size limit, CORS allow-list, graceful shutdown on `SIGTERM`, and a database pool that survives dropped connections.
 
 ## API
@@ -165,6 +166,7 @@ Variables are validated with Zod at startup, so the app refuses to boot with a c
 | `pnpm dev` | Start with auto-reload |
 | `pnpm start` | Start for production |
 | `pnpm typecheck` | Type-check the whole project |
+| `pnpm jobs:run` | Run the background jobs that are due; `pnpm jobs:run <name>` runs one job now |
 | `pnpm api:generate` | Regenerate the OpenAPI document and the frontend types in `generated/` |
 | `pnpm test` | Run the whole test suite |
 | `pnpm test tags` | Run only the test files whose path contains `tags` (several names allowed) |
@@ -199,6 +201,17 @@ Node comes from `.node-version`, pnpm from `packageManager`, and `pnpm install -
 
 `pnpm test` always runs with `APP_STAGE=test`, so it loads `.env.test` and never touches your development data. Before any integration test runs, a global setup rebuilds the schema in the test database, and it refuses to run if the stage isn't `test`, because it drops every table. After the run it drops them again.
 
+## Background jobs
+
+Jobs live in `src/jobs`, and each one is registered in `src/jobs/index.ts` with a name, an interval and a timeout. Right now there is one: `cleanup-expired-sessions` deletes expired sessions once a day. Expired sessions are already rejected on every request, so this keeps the table small and removes IP addresses and device details that are no longer needed.
+
+- **Once, even with several instances.** The `scheduled_jobs` table stores when each job is next due. Before a job runs, it is claimed with a single `INSERT ... ON CONFLICT DO UPDATE ... WHERE next_run_at <= now`. If two instances try at the same moment, only one gets a row back.
+- **Started by the API.** `src/index.ts` checks for due jobs at startup and then as often as the most frequent job needs. Each check costs one query per job, with no polling every minute in between.
+- **Can't take the API down.** A job that throws is logged and saved in `last_error`. A job that hangs counts as failed at its timeout and gets a signal to stop. The timeout is always shorter than the job's interval, so one run is over before the next is due. Jobs that are due at the same time run in parallel.
+- **Runs without the API too.** `pnpm jobs:run` runs the due jobs once and exits with code 1 if one fails, so an external scheduler can call it.
+
+On Render's free plan the web service sleeps after 15 minutes without requests, and a sleeping instance runs no timers. Jobs then run when the next request wakes it up. For a fixed schedule, add a Render Cron Job that runs `pnpm jobs:run`.
+
 ## Deploying to Render
 
 1. Create a PostgreSQL database for production (a separate one from development) and copy its connection string.
@@ -219,13 +232,14 @@ src/
   docs/          OpenAPI document: response schemas and route descriptions
   middleware/    auth, validation, error handling
   routes/        route definitions
-  services/      rules shared by several controllers (completion limits)
+  services/      rules shared by several controllers (completion limits, sessions)
+  jobs/          background jobs, the runner and the scheduler
   utils/         JWT, password hashing, error helpers
   validation/    Zod schemas for everything a client may send
   test/          integration tests and test database helpers
 migrations/      generated SQL migrations
 generated/       OpenAPI document and client types (do not edit)
-scripts/         generates the files in generated/
+scripts/         generates the files in generated/, runs jobs from the command line
 env.ts           validated environment configuration
 ```
 
