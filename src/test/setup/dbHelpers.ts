@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import db from "../../db/connection.ts";
-import { users, habits, entries, tags, habitTags, sessions, type NewUser, type NewHabit } from "../../db/schema.ts";
+import { users, habits, entries, tags, habitTags, sessions, scheduledJobs, type NewUser, type NewHabit } from "../../db/schema.ts";
 import { generateToken } from "../../utils/jwt.ts";
 import { hashPassword } from "../../utils/passwords.ts"
 import { createSession } from "../../services/sessions.ts";
@@ -80,6 +80,15 @@ export const createTestEntry = async (habitId: string, completionDate: string | 
   return entry
 }
 
+// A session that ends at a chosen moment (createSession always sets 7 days from now).
+export const createTestSession = async (userId: string, expiresAt: string | Date) => {
+  const [session] = await db
+    .insert(sessions)
+    .values({ userId, expiresAt: new Date(expiresAt), ...testDevice })
+    .returning()
+  return session
+}
+
 // Links a habit to tags the way POST /habits does: one habit_tags row per tag.
 export const addTagsToHabit = async (habitId: string, tagIds: string[]) => {
   await db.insert(habitTags).values(tagIds.map((tagId) => ({ habitId, tagId })))
@@ -95,4 +104,5 @@ export const cleanupDatabase = async () => {
   await db.delete(tags)
   await db.delete(sessions)
   await db.delete(users)
+  await db.delete(scheduledJobs)
 }

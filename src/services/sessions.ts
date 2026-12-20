@@ -1,9 +1,10 @@
 import { isIP } from "node:net";
 import type { Request } from "express";
 import { addDays } from "date-fns";
-import type db from "../db/connection.ts";
+import db from "../db/connection.ts";
 import { sessions } from "../db/schema.ts";
 import type { Transaction } from "./completions.ts";
+import { lt, sql } from "drizzle-orm";
 
 export interface Device {
   userAgent: string | undefined
@@ -32,3 +33,11 @@ export const createSession = async (conn: typeof db | Transaction, userId: strin
 
   return session.id
 }
+
+export const deleteExpiredSessions = async (now: Date, queryLimitMs = 30_000): Promise<number> =>
+  db.transaction(async (tx) => {
+    // Postgres cancels the query itself after this; `true` = only for this transaction
+    await tx.execute(sql`select set_config('statement_timeout', ${String(queryLimitMs)}, true)`)
+    const deleted = await tx.delete(sessions).where(lt(sessions.expiresAt, now)).returning({ id: sessions.id })
+    return deleted.length
+  })

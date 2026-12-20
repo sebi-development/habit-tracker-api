@@ -24,6 +24,7 @@
     "db:seed": "node src/db/seed.ts",
     "typecheck": "tsc --noEmit",
     "api:generate": "node scripts/generateApi.ts",
+    "jobs:run": "node scripts/runJobs.ts",
     "test": "cross-env APP_STAGE=test vitest run",
     "test:unit": "cross-env APP_STAGE=test vitest run --project unit",
     "test:integration": "cross-env APP_STAGE=test vitest run --project integration",
