@@ -57,6 +57,14 @@ describe('step B: currentStreak', () => {
     expect(result.currentStreak).toBe(1)
   })
 
+  it('counts a completion at exactly midnight towards that day', () => {
+    const completions = dates('2026-11-18T00:00:00.000Z', '2026-11-18T09:00:00Z')
+
+    const result = run(completions, { targetCount: 2 })
+
+    expect(result).toEqual({ currentStreak: 1, longestStreak: 1, completionsThisPeriod: 2 })
+  })
+
   it('only counts days that reached the target', () => {
     // 18th: 1 of 2 (not done yet), 17th: 2, 16th: 2, 15th: 1 (missed)
     const completions = dates(
