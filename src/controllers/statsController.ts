@@ -4,8 +4,7 @@ import db from '../db/connection.ts'
 import { entries, habits } from '../db/schema.ts'
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import type { HabitParams } from '../validation/habits.ts'
-import { AppError } from '../utils/errors.ts'
-import { HTTP } from '../utils/httpStatus.ts'
+import { notFoundError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
 import { computeStreaks } from '../utils/streaks.ts'
 
@@ -22,7 +21,7 @@ export async function getHabitStats(req: AuthenticatedRequest<HabitParams>, res:
     },
   })
 
-  if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+  if (!habit) throw notFoundError('Habit')
 
   const dates = habit.entries.map((entry) => entry.completionDate)
   const streaks = computeStreaks({

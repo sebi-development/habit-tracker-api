@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { ZodOpenApiPathsObject } from 'zod-openapi'
 import { BROWSERS, DEVICE_TYPES, OSES } from '../utils/device.ts'
+import { sessionParamsSchema } from '../validation/sessions.ts'
 import { errorResponses, json, secured } from './common.ts'
 
 export const sessionSchema = z.strictObject({
@@ -29,6 +30,21 @@ export const sessionPaths = {
       responses: {
         '200': { description: 'My devices', content: json(sessionListResponseSchema) },
         '401': errorResponses.unauthorized,
+      },
+    },
+  },
+  '/api/auth/sessions/{id}': {
+    delete: {
+      tags: ['Sessions'],
+      summary: 'Log out one of my devices',
+      description: 'The device\'s token stops working at once. Deleting the current session is the same as logging out.',
+      security: secured,
+      requestParams: { path: sessionParamsSchema },
+      responses: {
+        '204': { description: 'Device logged out' },
+        '400': errorResponses.badRequest,
+        '401': errorResponses.unauthorized,
+        '404': errorResponses.notFound,
       },
     },
   },

@@ -10,7 +10,7 @@ import type {
   ListHabitsQuery,
 } from '../validation/habits.ts'
 import { and, asc, desc, eq, exists, gte, inArray, sql, type AnyColumn } from 'drizzle-orm'
-import { AppError } from '../utils/errors.ts'
+import { AppError, notFoundError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
 import { HTTP } from '../utils/httpStatus.ts'
 import { assertRoomInPeriod, lockOwnHabit } from '../services/completions.ts'
@@ -150,7 +150,7 @@ export const updateHabit = async (
       .where(ownedBy(habits, id, req.user!.id))
       .returning()
 
-    if (!updatedHabit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+    if (!updatedHabit) throw notFoundError('Habit')
 
     // undefined = leave tags alone, [] = remove all, [...] = replace
     if (tagIds !== undefined) {
@@ -184,7 +184,7 @@ export const getHabit = async (
     }
   })
 
-  if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+  if (!habit) throw notFoundError('Habit')
 
   res.json({ habit: flattenTags(habit) })
 }
@@ -198,7 +198,7 @@ export const deleteHabit = async (
     .where(ownedBy(habits, req.params.id, req.user!.id))
     .returning({ id: habits.id })
 
-  if (!deleted) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+  if (!deleted) throw notFoundError('Habit')
 
   res.status(HTTP.NO_CONTENT).send()
 }
@@ -212,7 +212,7 @@ export const completeHabit = async (
   const entry = await db.transaction(async (tx) => {
     const habit = await lockOwnHabit(tx, habitId, req.user!.id)
 
-    if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+    if (!habit) throw notFoundError('Habit')
 
     const completionDate = req.body.completionDate ?? new Date()
     await assertRoomInPeriod(tx, habit, completionDate)

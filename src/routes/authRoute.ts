@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { changePassword, login, logout, register } from "../controllers/authController.ts";
 import { authenticateToken } from "../middleware/auth.ts";
-import { validateBody } from "../middleware/validation.ts";
+import { validateBody, validateParams } from "../middleware/validation.ts";
 import { changePasswordSchema, insertUserSchema, loginSchema } from "../validation/auth.ts";
-import { listSessions } from "../controllers/sessionController.ts";
+import { deleteSession, listSessions } from "../controllers/sessionController.ts";
+import { sessionParamsSchema } from "../validation/sessions.ts";
 
 const router = Router()
 
@@ -13,5 +14,6 @@ router.post('/logout', authenticateToken, logout)
 router.put('/password', authenticateToken, validateBody(changePasswordSchema), changePassword)
 
 router.get('/sessions', authenticateToken, listSessions)
+router.delete('/sessions/:id', authenticateToken, validateParams(sessionParamsSchema), deleteSession)
 
 export default router

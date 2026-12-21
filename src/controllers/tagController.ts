@@ -5,8 +5,18 @@ import { tags } from '../db/schema.ts'
 import type { CreateTagInput, TagParams, UpdateTagInput } from '../validation/tags.ts'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { ownedBy } from '../utils/ownership.ts'
-import { AppError } from '../utils/errors.ts'
+import { notFoundError } from '../utils/errors.ts'
 import { HTTP } from '../utils/httpStatus.ts'
+
+export const listTags = async (req: AuthenticatedRequest, res: Response) => {
+  const userTags = await db
+    .select()
+    .from(tags)
+    .where(eq(tags.userId, req.user!.id))
+    .orderBy(asc(tags.name))
+
+  res.json({ tags: userTags })
+}
 
 export const createTag = async (
   req: AuthenticatedRequest<{}, unknown, CreateTagInput>,
@@ -22,24 +32,6 @@ export const createTag = async (
   })
 }
 
-export const listTags = async (req: AuthenticatedRequest, res: Response) => {
-  const userTags = await db
-    .select()
-    .from(tags)
-    .where(eq(tags.userId, req.user!.id))
-    .orderBy(asc(tags.name))
-
-  res.json({ tags: userTags })
-}
-
-export const deleteTag = async (req: AuthenticatedRequest<TagParams>, res: Response): Promise<void> => {
-  const [deletedTag] = await db.delete(tags).where(ownedBy(tags, req.params.id, req.user!.id)).returning({ id: tags.id })
-
-  if (!deletedTag) throw new AppError(HTTP.NOT_FOUND, 'Tag not found')
-
-  res.status(HTTP.NO_CONTENT).send()
-}
-
 export const updateTag = async (req: AuthenticatedRequest<TagParams, unknown, UpdateTagInput>, res: Response) => {
   const { id } = req.params
 
@@ -49,7 +41,15 @@ export const updateTag = async (req: AuthenticatedRequest<TagParams, unknown, Up
     .where(ownedBy(tags, id, req.user!.id))
     .returning()
 
-  if (!updatedTag) throw new AppError(HTTP.NOT_FOUND, 'Tag not found')
+  if (!updatedTag) throw notFoundError('Tag')
 
   res.json({ message: 'Tag updated', tag: updatedTag })
+}
+
+export const deleteTag = async (req: AuthenticatedRequest<TagParams>, res: Response): Promise<void> => {
+  const [deletedTag] = await db.delete(tags).where(ownedBy(tags, req.params.id, req.user!.id)).returning({ id: tags.id })
+
+  if (!deletedTag) throw notFoundError('Tag')
+
+  res.status(HTTP.NO_CONTENT).send()
 }

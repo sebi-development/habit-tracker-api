@@ -4,7 +4,7 @@ import db from '../db/connection.ts'
 import { users } from '../db/schema.ts'
 import type { DeleteUserInput, ListUsersQuery, UpdateUserInput, UserParams } from '../validation/users.ts'
 import { count, eq } from 'drizzle-orm'
-import { AppError } from '../utils/errors.ts'
+import { AppError, notFoundError } from '../utils/errors.ts'
 import { HTTP } from '../utils/httpStatus.ts'
 import { comparePasswords } from '../utils/passwords.ts'
 
@@ -53,7 +53,7 @@ export const getUser = async (
     .from(users)
     .where(eq(users.id, id))
 
-  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+  if (!user) throw notFoundError('User')
 
   res.json({ user })
 }
@@ -76,7 +76,7 @@ export const updateUser = async (
     .returning(profileColumns)
 
   // The token can outlive the account
-  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+  if (!user) throw notFoundError('User')
 
   res.json({
     message: 'Profile updated',
@@ -97,13 +97,13 @@ export const deleteUser = async (req: AuthenticatedRequest<UserParams, unknown, 
   })
 
   // The token can outlive the account
-  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+  if (!user) throw notFoundError('User')
 
   if (!(await comparePasswords(currentPassword, user.password))) throw new AppError(HTTP.BAD_REQUEST, 'Current password is incorrect')
 
   const [deletedUser] = await db.delete(users).where(eq(users.id, userId)).returning({userId: users.id})
 
-  if (!deletedUser) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+  if (!deletedUser) throw notFoundError('User')
 
   res.status(HTTP.NO_CONTENT).send()
 }
