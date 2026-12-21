@@ -142,6 +142,25 @@ describe('Session Endpoints', () => {
     })
   })
 
+  describe('DELETE /api/auth/sessions/:id', () => {
+    it("should log out my other device, but never someone else's", async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phoneSid = await createSession(db, user.id, testDevice)
+      const phone = await tokenFor(user, phoneSid)
+      const other = await createTestUser()
+      const otherSid = await createSession(db, other.user.id, testDevice)
+      const logOut = (id: string) => request(app).delete(`/api/auth/sessions/${id}`).set(auth(laptop))
+
+      expectContract(await logOut(phoneSid).expect(204))
+      expectContract(await logOut(otherSid).expect(404))
+      expectContract(await logOut('not-a-uuid').expect(400))
+
+      await profile(user.id, phone).expect(401)
+      await profile(user.id, laptop).expect(200)
+      await profile(other.user.id, await tokenFor(other.user, otherSid)).expect(200)
+    })
+  })
+
   describe('matches the OpenAPI document', () => {
     it('GET /api/auth/sessions: 200 and 401', async () => {
       const { user, token } = await createTestUser()
