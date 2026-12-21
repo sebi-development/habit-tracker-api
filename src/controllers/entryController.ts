@@ -7,7 +7,7 @@ import type { EntryParams, ListEntriesQuery, UpdateEntryInput } from '../validat
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm'
 import { parseInstant } from '../utils/dates.ts'
 import { assertRoomInPeriod, lockOwnHabit } from '../services/completions.ts'
-import { AppError } from '../utils/errors.ts'
+import { AppError, notFoundError } from '../utils/errors.ts'
 import { ownedBy } from '../utils/ownership.ts'
 import { HTTP } from '../utils/httpStatus.ts'
 
@@ -21,7 +21,7 @@ export const listEntries = async (req: AuthenticatedRequest<HabitParams>, res: R
     with: { user: { columns: { timezone: true } } },
   })
 
-  if (!habit) throw new AppError(HTTP.NOT_FOUND, 'Habit not found')
+  if (!habit) throw notFoundError('Habit')
 
   // A date without a time means midnight in the user's timezone.
   const { timezone } = habit.user
@@ -79,7 +79,7 @@ export const updateEntry = async (req: AuthenticatedRequest<EntryParams, unknown
     return updated
   })
 
-  if (!entry) throw new AppError(HTTP.NOT_FOUND, 'Entry not found')
+  if (!entry) throw notFoundError('Entry')
 
   res.json({ entry })
 }
@@ -92,7 +92,7 @@ export const deleteEntry = async (req: AuthenticatedRequest<EntryParams>, res: R
     .where(ownEntry(entryId, habitId, req.user!.id))
     .returning({ id: entries.id })
 
-  if (!deleted) throw new AppError(HTTP.NOT_FOUND, 'Entry not found')
+  if (!deleted) throw notFoundError('Entry')
 
   res.status(HTTP.NO_CONTENT).send()
 }

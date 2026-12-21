@@ -6,7 +6,7 @@ import type { Response } from 'express'
 import { parseDevice } from "../utils/device.ts"
 import type { SessionParams } from "../validation/sessions.ts"
 import { ownedBy } from "../utils/ownership.ts"
-import { AppError } from "../utils/errors.ts"
+import { notFoundError } from "../utils/errors.ts"
 import { HTTP } from "../utils/httpStatus.ts"
 
 export const listSessions = async (req: AuthenticatedRequest, res: Response) => {
@@ -43,7 +43,7 @@ export const deleteSession = async (req: AuthenticatedRequest<SessionParams>, re
     .where(ownedBy(sessions, req.params.id, req.user!.id))
     .returning({ id: sessions.id })
 
-  if (!deletedSession) throw new AppError(HTTP.NOT_FOUND, 'Session not found')
+  if (!deletedSession) throw notFoundError('Session')
 
   res.status(HTTP.NO_CONTENT).send()
 }

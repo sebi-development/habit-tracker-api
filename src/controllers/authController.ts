@@ -5,7 +5,7 @@ import type { ChangePasswordInput, RegisterInput, LoginInput } from '../validati
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import { generateToken } from '../utils/jwt.ts'
 import { comparePasswords, hashPassword } from '../utils/passwords.ts'
-import { AppError } from '../utils/errors.ts'
+import { AppError, notFoundError } from '../utils/errors.ts'
 import { and, eq, ne } from 'drizzle-orm'
 import { HTTP } from '../utils/httpStatus.ts'
 import { createSession, deviceOf } from '../services/sessions.ts'
@@ -97,7 +97,7 @@ export const changePassword = async (req: AuthenticatedRequest<unknown, unknown,
   })
 
   // The token can outlive the account
-  if (!user) throw new AppError(HTTP.NOT_FOUND, 'User not found')
+  if (!user) throw notFoundError('User')
 
   // 400, not 401: the token is fine, and clients treat 401 as "logged out"
   if (!(await comparePasswords(currentPassword, user.password))) {
