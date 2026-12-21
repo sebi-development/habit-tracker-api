@@ -8,6 +8,16 @@ import { ownedBy } from '../utils/ownership.ts'
 import { AppError } from '../utils/errors.ts'
 import { HTTP } from '../utils/httpStatus.ts'
 
+export const listTags = async (req: AuthenticatedRequest, res: Response) => {
+  const userTags = await db
+    .select()
+    .from(tags)
+    .where(eq(tags.userId, req.user!.id))
+    .orderBy(asc(tags.name))
+
+  res.json({ tags: userTags })
+}
+
 export const createTag = async (
   req: AuthenticatedRequest<{}, unknown, CreateTagInput>,
   res: Response
@@ -22,24 +32,6 @@ export const createTag = async (
   })
 }
 
-export const listTags = async (req: AuthenticatedRequest, res: Response) => {
-  const userTags = await db
-    .select()
-    .from(tags)
-    .where(eq(tags.userId, req.user!.id))
-    .orderBy(asc(tags.name))
-
-  res.json({ tags: userTags })
-}
-
-export const deleteTag = async (req: AuthenticatedRequest<TagParams>, res: Response): Promise<void> => {
-  const [deletedTag] = await db.delete(tags).where(ownedBy(tags, req.params.id, req.user!.id)).returning({ id: tags.id })
-
-  if (!deletedTag) throw new AppError(HTTP.NOT_FOUND, 'Tag not found')
-
-  res.status(HTTP.NO_CONTENT).send()
-}
-
 export const updateTag = async (req: AuthenticatedRequest<TagParams, unknown, UpdateTagInput>, res: Response) => {
   const { id } = req.params
 
@@ -52,4 +44,12 @@ export const updateTag = async (req: AuthenticatedRequest<TagParams, unknown, Up
   if (!updatedTag) throw new AppError(HTTP.NOT_FOUND, 'Tag not found')
 
   res.json({ message: 'Tag updated', tag: updatedTag })
+}
+
+export const deleteTag = async (req: AuthenticatedRequest<TagParams>, res: Response): Promise<void> => {
+  const [deletedTag] = await db.delete(tags).where(ownedBy(tags, req.params.id, req.user!.id)).returning({ id: tags.id })
+
+  if (!deletedTag) throw new AppError(HTTP.NOT_FOUND, 'Tag not found')
+
+  res.status(HTTP.NO_CONTENT).send()
 }
