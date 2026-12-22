@@ -5,6 +5,7 @@ import { HTTP } from '../utils/httpStatus.ts'
 import db from '../db/connection.ts'
 import { sessions } from '../db/schema.ts'
 import { eq } from 'drizzle-orm'
+import { markSessionUsed } from '../services/sessions.ts'
 
 // Same generics as express's Request, so controllers can type params and body:
 // AuthenticatedRequest<HabitParams, unknown, UpdateHabitInput>
@@ -31,6 +32,8 @@ export const authenticateToken = async (req: AuthenticatedRequest, res: Response
   })
 
   if (!session || session.expiresAt < new Date()) throw new AppError(HTTP.UNAUTHORIZED, 'Invalid or expired token')
+
+  await markSessionUsed(session)
 
   next()
 }

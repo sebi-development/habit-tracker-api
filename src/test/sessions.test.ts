@@ -142,6 +142,31 @@ describe('Session Endpoints', () => {
     })
   })
 
+  describe('last used', () => {
+    it('should refresh the time only when it is more than 10 minutes old', async () => {
+      const { user, token } = await createTestUser()
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+      const lastUsedAfterRequest = async (lastUsedAt: Date) => {
+        await db.update(sessions).set({ lastUsedAt }).where(eq(sessions.userId, user.id))
+        const response = await request(app).get('/api/auth/sessions').set(auth(token)).expect(200)
+        return new Date(response.body.sessions[0].lastUsedAt)
+      }
+      const recent = minutesAgo(9)
+
+      expect(await lastUsedAfterRequest(recent)).toEqual(recent)
+      expect((await lastUsedAfterRequest(minutesAgo(11))).getTime()).toBeGreaterThan(minutesAgo(1).getTime())
+    })
+
+    it('should still answer when the time cannot be saved', async () => {
+      const { user, token } = await createTestUser()
+      await db.update(sessions).set({ lastUsedAt: new Date(0) }).where(eq(sessions.userId, user.id))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(db, 'update').mockImplementation(() => { throw new Error('database is down') })
+
+      await profile(user.id, token).expect(200)
+    })
+  })
+
   describe('DELETE /api/auth/sessions/:id', () => {
     it("should log out my other device, but never someone else's", async () => {
       const { user, token: laptop } = await createTestUser()

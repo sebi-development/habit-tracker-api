@@ -47,7 +47,7 @@ This table is an overview. The full reference, with every request, response and 
 | POST | `/api/auth/register` | no | Create an account, returns the user and a token |
 | POST | `/api/auth/login` | no | Log in with `email` or `username` plus `password` |
 | POST | `/api/auth/logout` | yes | Log out this device; its token stops working right away (204) |
-| GET | `/api/auth/sessions` | yes | List my logged-in devices (OS, browser, IP, which one is this device) |
+| GET | `/api/auth/sessions` | yes | List my logged-in devices (OS, browser, IP, last used, which one is this device) |
 | DELETE | `/api/auth/sessions/:id` | yes | Log out one of my devices |
 | PUT | `/api/auth/password` | yes | Change your password with `currentPassword` and `newPassword`; logs out your other devices (204) |
 | GET | `/api/habits` | yes | List your habits with their tags. Filter, sort and page through them (see below) |

@@ -1,10 +1,10 @@
 import { isIP } from "node:net";
 import type { Request } from "express";
-import { addDays } from "date-fns";
+import { addDays, subMinutes } from "date-fns";
 import db from "../db/connection.ts";
 import { sessions } from "../db/schema.ts";
 import type { Transaction } from "./completions.ts";
-import { lt, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 
 export interface Device {
   userAgent: string | undefined
@@ -34,9 +34,25 @@ export const createSession = async (conn: typeof db | Transaction, userId: strin
   return session.id
 }
 
+// Runs on every request, but writes at most once per 10 minutes and session
+export const markSessionUsed = async ({ id, lastUsedAt }: Pick<typeof sessions.$inferSelect, 'id' | 'lastUsedAt'>) => {
+  const now = new Date()
+  const cutoff = subMinutes(now, 10)
+  if (lastUsedAt >= cutoff) return
+
+  try {
+    // Checked again here: of several requests at once, only the first one writes
+    await db
+      .update(sessions)
+      .set({ lastUsedAt: now })
+      .where(and(eq(sessions.id, id), lt(sessions.lastUsedAt, cutoff)))
+  } catch (error) {
+    console.error('Could not update last_used_at', error)
+  }
+}
+
 export const deleteExpiredSessions = async (now: Date, queryLimitMs = 30_000): Promise<number> =>
   db.transaction(async (tx) => {
-    // Postgres cancels the query itself after this; `true` = only for this transaction
     await tx.execute(sql`select set_config('statement_timeout', ${String(queryLimitMs)}, true)`)
     const deleted = await tx.delete(sessions).where(lt(sessions.expiresAt, now)).returning({ id: sessions.id })
     return deleted.length

@@ -16,6 +16,7 @@ export const listSessions = async (req: AuthenticatedRequest, res: Response) => 
       id: sessions.id,
       expiresAt: sessions.expiresAt,
       createdAt: sessions.createdAt,
+      lastUsedAt: sessions.lastUsedAt,
       userAgent: sessions.userAgent,
       ip: sessions.ip
     })

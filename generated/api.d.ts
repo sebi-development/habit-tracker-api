@@ -348,7 +348,7 @@ export interface paths {
         };
         /**
          * List my logged-in devices
-         * @description Active sessions only, newest first. `current` marks the device making this request. Device names come from the User-Agent header, which the client controls: for display only.
+         * @description Active sessions only, newest first. `current` marks the device making this request. `lastUsedAt` is only refreshed when it is more than 10 minutes old, so it is accurate to about 10 minutes. Device names come from the User-Agent header, which the client controls: for display only.
          */
         get: {
             parameters: {
@@ -1691,6 +1691,8 @@ export interface components {
             ip: string | null;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
             /** Format: date-time */
             expiresAt: string;
             current: boolean;
