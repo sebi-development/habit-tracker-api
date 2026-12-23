@@ -25,22 +25,6 @@ const profileColumns = {
   updatedAt: users.updatedAt,
 } as const
 
-export const listUsers = async (req: AuthenticatedRequest, res: Response) => {
-  // Express types req.query as loose strings and can't know validateQuery has
-  // already replaced it with the coerced, defaulted ListUsersQuery.
-  const { limit, offset } = req.query as unknown as ListUsersQuery
-
-  const [list, [{ total }]] = await Promise.all([
-    db.select(publicColumns).from(users).orderBy(users.username).limit(limit).offset(offset),
-    db.select({ total: count() }).from(users),
-  ])
-
-  res.json({
-    users: list,
-    pagination: { limit, offset, total }
-  })
-}
-
 export const getUser = async (
   req: AuthenticatedRequest<UserParams>,
   res: Response
@@ -101,7 +85,7 @@ export const deleteUser = async (req: AuthenticatedRequest<UserParams, unknown, 
 
   if (!(await comparePasswords(currentPassword, user.password))) throw new AppError(HTTP.BAD_REQUEST, 'Current password is incorrect')
 
-  const [deletedUser] = await db.delete(users).where(eq(users.id, userId)).returning({userId: users.id})
+  const [deletedUser] = await db.delete(users).where(eq(users.id, userId)).returning({ userId: users.id })
 
   if (!deletedUser) throw notFoundError('User')
 
