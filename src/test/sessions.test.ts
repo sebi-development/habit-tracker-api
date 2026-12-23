@@ -186,6 +186,60 @@ describe('Session Endpoints', () => {
     })
   })
 
+  describe('DELETE /api/auth/sessions', () => {
+    const logOutOthers = (token: string) => request(app).delete('/api/auth/sessions').set(auth(token))
+
+    it('should log out my other devices and keep the one that asked', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
+      const tablet = await tokenFor(user, await createSession(db, user.id, testDevice))
+
+      const response = await logOutOthers(phone).expect(204)
+
+      expect(response.text).toBe('')
+      await profile(user.id, laptop).expect(401)
+      await profile(user.id, tablet).expect(401)
+      await profile(user.id, phone).expect(200)
+    })
+
+    it("should leave another user's session working", async () => {
+      const { token } = await createTestUser()
+      const other = await createTestUser()
+
+      await logOutOthers(token).expect(204)
+
+      await profile(other.user.id, other.token).expect(200)
+    })
+
+    it('should answer 204 and keep me logged in when there is no other device', async () => {
+      const { user, token } = await createTestUser()
+
+      await logOutOthers(token).expect(204)
+
+      await profile(user.id, token).expect(200)
+    })
+
+    it('should answer 401 without a token and keep every session', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
+
+      await request(app).delete('/api/auth/sessions').expect(401)
+
+      await profile(user.id, laptop).expect(200)
+      await profile(user.id, phone).expect(200)
+    })
+
+    it('should not let a logged out device log out the one that removed it', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
+      await logOutOthers(laptop).expect(204)
+
+      await logOutOthers(phone).expect(401)
+
+      await profile(user.id, laptop).expect(200)
+    })
+  })
+
   describe('matches the OpenAPI document', () => {
     it('GET /api/auth/sessions: 200 and 401', async () => {
       const { user, token } = await createTestUser()

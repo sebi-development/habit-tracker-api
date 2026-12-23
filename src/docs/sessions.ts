@@ -34,6 +34,17 @@ export const sessionPaths = {
         '401': errorResponses.unauthorized,
       },
     },
+    delete: {
+      tags: ['Sessions'],
+      summary: 'Log out all my other devices',
+      description: 'Their tokens stop working at once; the device making this request stays logged in. '
+        + 'Succeeds also when there is no other device.',
+      security: secured,
+      responses: {
+        '204': { description: 'Other devices logged out' },
+        '401': errorResponses.unauthorized,
+      },
+    },
   },
   '/api/auth/sessions/{id}': {
     delete: {

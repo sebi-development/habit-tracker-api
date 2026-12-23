@@ -3,7 +3,7 @@ import { changePassword, login, logout, register } from "../controllers/authCont
 import { authenticateToken } from "../middleware/auth.ts";
 import { validateBody, validateParams } from "../middleware/validation.ts";
 import { changePasswordSchema, insertUserSchema, loginSchema } from "../validation/auth.ts";
-import { deleteSession, listSessions } from "../controllers/sessionController.ts";
+import { deleteSession, listSessions, logoutOtherDevices } from "../controllers/sessionController.ts";
 import { sessionParamsSchema } from "../validation/sessions.ts";
 
 const router = Router()
@@ -15,5 +15,6 @@ router.put('/password', authenticateToken, validateBody(changePasswordSchema), c
 
 router.get('/sessions', authenticateToken, listSessions)
 router.delete('/sessions/:id', authenticateToken, validateParams(sessionParamsSchema), deleteSession)
+router.delete('/sessions', authenticateToken, logoutOtherDevices)
 
 export default router
