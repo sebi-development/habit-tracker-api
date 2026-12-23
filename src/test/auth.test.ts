@@ -166,6 +166,22 @@ describe('Authentication Endpoints', () => {
     })
   })
 
+  describe('PUT /api/auth/email', () => {
+    it('should reject an invalid email with 400 and a taken one with 409', async () => {
+      const me = await createTestUser()
+      const other = await createTestUser()
+      const change = (email: string) => request(app)
+        .put('/api/auth/email')
+        .set({ Authorization: `Bearer ${me.token}` })
+        .send({ email, currentPassword: me.rawPassword })
+
+      await change('not-an-email').expect(400)
+      const response = await change(other.user.email).expect(409)
+
+      expect(response.body.error).toBe('Email already in use')
+    })
+  })
+
   describe('matches the OpenAPI document', () => {
     it('POST /api/auth/register: 201, 400 (both shapes) and 409', async () => {
       const body = { email: 'anna@example.com', username: 'anna', password: 'Test1234!', timezone: 'UTC' }

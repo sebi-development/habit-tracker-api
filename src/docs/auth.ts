@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { ZodOpenApiPathsObject } from 'zod-openapi'
-import { changePasswordSchema, insertUserSchema, loginSchema } from '../validation/auth.ts'
+import { changeEmailSchema, changePasswordSchema, insertUserSchema, loginSchema } from '../validation/auth.ts'
 import { errorResponses, json, requiredBody, secured } from './common.ts'
 
 const authUserSchema = z.strictObject({
@@ -62,6 +62,22 @@ export const authPaths = {
       responses: {
         '204': { description: 'Logged out' },
         '401': errorResponses.unauthorized,
+      },
+    },
+  },
+  '/api/auth/email': {
+    put: {
+      tags: ['Auth'],
+      summary: 'Change my email',
+      description: 'Confirmed with the current password. You log in with the new email from then on; no device is logged out.',
+      security: secured,
+      requestBody: requiredBody(changeEmailSchema),
+      responses: {
+        '204': { description: 'Email changed' },
+        '400': { ...errorResponses.badRequest, description: 'Invalid input or wrong current password' },
+        '401': errorResponses.unauthorized,
+        '404': { ...errorResponses.notFound, description: 'The account no longer exists' },
+        '409': { ...errorResponses.conflict, description: 'Email already in use' },
       },
     },
   },

@@ -110,28 +110,10 @@ describe('User Endpoints', () => {
       expect(response.body.user.firstName).toBe('Original')
     })
 
-    it('should return 409 when the email is already taken', async () => {
-      const me = await createTestUser()
-      const other = await createTestUser()
-
-      const response = await request(app)
-        .put(`/api/users/${me.user.id}`)
-        .set(auth(me.token))
-        .send({ email: other.user.email })
-        .expect(409)
-
-      expect(response.body.error).toBe('Email already in use')
-    })
-
-    it('should reject an empty body and an invalid email with 400', async () => {
+    it('should reject an empty body with 400', async () => {
       const me = await createTestUser()
 
       await request(app).put(`/api/users/${me.user.id}`).set(auth(me.token)).send({}).expect(400)
-      await request(app)
-        .put(`/api/users/${me.user.id}`)
-        .set(auth(me.token))
-        .send({ email: 'not-an-email' })
-        .expect(400)
     })
   })
 

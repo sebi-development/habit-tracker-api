@@ -50,6 +50,7 @@ This table is an overview. The full reference, with every request, response and 
 | GET | `/api/auth/sessions` | yes | List my logged-in devices (OS, browser, IP, last used, which one is this device) |
 | DELETE | `/api/auth/sessions/:id` | yes | Log out one of my devices |
 | DELETE | `/api/auth/sessions` | yes | Log out all my other devices; this one stays logged in (204) |
+| PUT | `/api/auth/email` | yes | Change your email with `email` and `currentPassword` (204) |
 | PUT | `/api/auth/password` | yes | Change your password with `currentPassword` and `newPassword`; logs out your other devices (204) |
 | GET | `/api/habits` | yes | List your habits with their tags. Filter, sort and page through them (see below) |
 | POST | `/api/habits` | yes | Create a habit; `frequency` is `daily`, `weekly` or `monthly`; optional `tagIds` (your own tags) |
@@ -66,7 +67,7 @@ This table is an overview. The full reference, with every request, response and 
 | PATCH | `/api/tags/:id` | yes | Rename or recolor your tag (409 if you already have that name) |
 | DELETE | `/api/tags/:id` | yes | Delete your tag; habits keep existing, only the link goes (204) |
 | GET | `/api/users/:id` | yes | Your full profile for your own id, public fields for anyone else's |
-| PUT | `/api/users/:id` | yes | Update your own profile (403 for anyone else's) |
+| PUT | `/api/users/:id` | yes | Update your own profile, except email and password (403 for anyone else's) |
 | DELETE | `/api/users/:id` | yes | Delete your own account with all its habits, completions and tags; needs `currentPassword` (204) |
 
 ### Listing habits: filters, sorting and pagination

@@ -47,7 +47,7 @@ export const userPaths = {
     put: {
       tags: ['Users'],
       summary: 'Update my profile',
-      description: 'Send at least one field. The password has its own route, PUT /api/auth/password.',
+      description: 'Send at least one field. Email and password have their own routes, PUT /api/auth/email and PUT /api/auth/password.',
       security: secured,
       requestParams: { path: userParamsSchema },
       requestBody: requiredBody(updateUserSchema),
@@ -57,7 +57,7 @@ export const userPaths = {
         '401': errorResponses.unauthorized,
         '403': { ...errorResponses.forbidden, description: 'You can only update your own profile' },
         '404': { ...errorResponses.notFound, description: 'The account no longer exists' },
-        '409': { ...errorResponses.conflict, description: 'Email or username already in use' },
+        '409': { ...errorResponses.conflict, description: 'Username already in use' },
       },
     },
     delete: {
