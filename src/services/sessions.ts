@@ -4,7 +4,11 @@ import { addDays, subMinutes } from "date-fns";
 import db from "../db/connection.ts";
 import { sessions } from "../db/schema.ts";
 import type { Transaction } from "./completions.ts";
-import { and, eq, lt, sql } from "drizzle-orm";
+import type { JwtPayload } from "../utils/jwt.ts";
+import { and, eq, lt, ne, sql } from "drizzle-orm";
+
+// Pass the transaction when the query has to commit or roll back with others
+type DbOrTx = typeof db | Transaction
 
 export interface Device {
   userAgent: string | undefined
@@ -23,7 +27,7 @@ const cleanIp = (ip: string | undefined) => {
   return plain && isIP(plain) ? plain : null
 }
 
-export const createSession = async (conn: typeof db | Transaction, userId: string, device: Device): Promise<string> => {
+export const createSession = async (conn: DbOrTx, userId: string, device: Device): Promise<string> => {
   const [session] = await conn.insert(sessions).values({
     userId,
     expiresAt: addDays(new Date(), 7),
@@ -32,6 +36,14 @@ export const createSession = async (conn: typeof db | Transaction, userId: strin
   }).returning({ id: sessions.id })
 
   return session.id
+}
+
+// Takes the token's payload, so the two ids can't be swapped
+export const deleteOtherSessions = async (conn: DbOrTx, { id, sid }: Pick<JwtPayload, 'id' | 'sid'>): Promise<void> => {
+  await conn.delete(sessions).where(and(
+    eq(sessions.userId, id),
+    ne(sessions.id, sid),
+  ))
 }
 
 // Runs on every request, but writes at most once per 10 minutes and session

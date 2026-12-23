@@ -1,9 +1,10 @@
-import { and, eq, gt, desc, ne } from "drizzle-orm"
+import { and, eq, gt, desc } from "drizzle-orm"
 import db from "../db/connection.ts"
 import { sessions } from "../db/schema.ts"
 import type { AuthenticatedRequest } from "../middleware/auth.ts"
 import type { Response } from 'express'
 import { parseDevice } from "../utils/device.ts"
+import { deleteOtherSessions } from "../services/sessions.ts"
 import type { SessionParams } from "../validation/sessions.ts"
 import { ownedBy } from "../utils/ownership.ts"
 import { notFoundError } from "../utils/errors.ts"
@@ -50,10 +51,7 @@ export const deleteSession = async (req: AuthenticatedRequest<SessionParams>, re
 }
 
 export const logoutOtherDevices = async (req: AuthenticatedRequest, res: Response) => {
-  const deleted = await db.delete(sessions).where(and(
-    eq(sessions.userId, req.user!.id),
-    ne(sessions.id, req.user!.sid)
-  ))
+  await deleteOtherSessions(db, req.user!)
 
   res.status(HTTP.NO_CONTENT).send()
 }
