@@ -4,6 +4,7 @@ import { sessions } from "../db/schema.ts"
 import type { AuthenticatedRequest } from "../middleware/auth.ts"
 import type { Response } from 'express'
 import { parseDevice } from "../utils/device.ts"
+import { deleteOtherSessions } from "../services/sessions.ts"
 import type { SessionParams } from "../validation/sessions.ts"
 import { ownedBy } from "../utils/ownership.ts"
 import { notFoundError } from "../utils/errors.ts"
@@ -16,6 +17,7 @@ export const listSessions = async (req: AuthenticatedRequest, res: Response) => 
       id: sessions.id,
       expiresAt: sessions.expiresAt,
       createdAt: sessions.createdAt,
+      lastUsedAt: sessions.lastUsedAt,
       userAgent: sessions.userAgent,
       ip: sessions.ip
     })
@@ -44,6 +46,12 @@ export const deleteSession = async (req: AuthenticatedRequest<SessionParams>, re
     .returning({ id: sessions.id })
 
   if (!deletedSession) throw notFoundError('Session')
+
+  res.status(HTTP.NO_CONTENT).send()
+}
+
+export const logoutOtherDevices = async (req: AuthenticatedRequest, res: Response) => {
+  await deleteOtherSessions(db, req.user!)
 
   res.status(HTTP.NO_CONTENT).send()
 }

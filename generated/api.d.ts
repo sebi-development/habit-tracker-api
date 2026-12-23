@@ -348,7 +348,7 @@ export interface paths {
         };
         /**
          * List my logged-in devices
-         * @description Active sessions only, newest first. `current` marks the device making this request. Device names come from the User-Agent header, which the client controls: for display only.
+         * @description Active sessions only, newest first. `current` marks the device making this request. `lastUsedAt` is only refreshed when it is more than 10 minutes old, so it is accurate to about 10 minutes. Device names come from the User-Agent header, which the client controls: for display only.
          */
         get: {
             parameters: {
@@ -381,7 +381,37 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Log out all my other devices
+         * @description Their tokens stop working at once; the device making this request stays logged in. Succeeds also when there is no other device.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Other devices logged out */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, invalid or expired token, or the session was logged out */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -448,66 +478,6 @@ export interface paths {
                 };
             };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List users
-         * @description Public fields only, sorted by username.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    limit?: number;
-                    offset?: number;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description One page of users */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserListResponse"];
-                    };
-                };
-                /** @description Invalid input */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
-                    };
-                };
-                /** @description Missing, invalid or expired token, or the session was logged out */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1692,23 +1662,10 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
+            lastUsedAt: string;
+            /** Format: date-time */
             expiresAt: string;
             current: boolean;
-        };
-        UserListResponse: {
-            users: components["schemas"]["PublicUser"][];
-            pagination: {
-                limit: number;
-                offset: number;
-                total: number;
-            };
-        };
-        PublicUser: {
-            /** Format: uuid */
-            id: string;
-            username: string;
-            /** Format: date-time */
-            createdAt: string;
         };
         UserResponse: {
             user: components["schemas"]["Profile"] | components["schemas"]["PublicUser"];
@@ -1725,6 +1682,13 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        PublicUser: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         ProfileResponse: {
             message: string;

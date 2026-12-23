@@ -142,6 +142,31 @@ describe('Session Endpoints', () => {
     })
   })
 
+  describe('last used', () => {
+    it('should refresh the time only when it is more than 10 minutes old', async () => {
+      const { user, token } = await createTestUser()
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+      const lastUsedAfterRequest = async (lastUsedAt: Date) => {
+        await db.update(sessions).set({ lastUsedAt }).where(eq(sessions.userId, user.id))
+        const response = await request(app).get('/api/auth/sessions').set(auth(token)).expect(200)
+        return new Date(response.body.sessions[0].lastUsedAt)
+      }
+      const recent = minutesAgo(9)
+
+      expect(await lastUsedAfterRequest(recent)).toEqual(recent)
+      expect((await lastUsedAfterRequest(minutesAgo(11))).getTime()).toBeGreaterThan(minutesAgo(1).getTime())
+    })
+
+    it('should still answer when the time cannot be saved', async () => {
+      const { user, token } = await createTestUser()
+      await db.update(sessions).set({ lastUsedAt: new Date(0) }).where(eq(sessions.userId, user.id))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(db, 'update').mockImplementation(() => { throw new Error('database is down') })
+
+      await profile(user.id, token).expect(200)
+    })
+  })
+
   describe('DELETE /api/auth/sessions/:id', () => {
     it("should log out my other device, but never someone else's", async () => {
       const { user, token: laptop } = await createTestUser()
@@ -158,6 +183,60 @@ describe('Session Endpoints', () => {
       await profile(user.id, phone).expect(401)
       await profile(user.id, laptop).expect(200)
       await profile(other.user.id, await tokenFor(other.user, otherSid)).expect(200)
+    })
+  })
+
+  describe('DELETE /api/auth/sessions', () => {
+    const logOutOthers = (token: string) => request(app).delete('/api/auth/sessions').set(auth(token))
+
+    it('should log out my other devices and keep the one that asked', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
+      const tablet = await tokenFor(user, await createSession(db, user.id, testDevice))
+
+      const response = await logOutOthers(phone).expect(204)
+
+      expect(response.text).toBe('')
+      await profile(user.id, laptop).expect(401)
+      await profile(user.id, tablet).expect(401)
+      await profile(user.id, phone).expect(200)
+    })
+
+    it("should leave another user's session working", async () => {
+      const { token } = await createTestUser()
+      const other = await createTestUser()
+
+      await logOutOthers(token).expect(204)
+
+      await profile(other.user.id, other.token).expect(200)
+    })
+
+    it('should answer 204 and keep me logged in when there is no other device', async () => {
+      const { user, token } = await createTestUser()
+
+      await logOutOthers(token).expect(204)
+
+      await profile(user.id, token).expect(200)
+    })
+
+    it('should answer 401 without a token and keep every session', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
+
+      await request(app).delete('/api/auth/sessions').expect(401)
+
+      await profile(user.id, laptop).expect(200)
+      await profile(user.id, phone).expect(200)
+    })
+
+    it('should not let a logged out device log out the one that removed it', async () => {
+      const { user, token: laptop } = await createTestUser()
+      const phone = await tokenFor(user, await createSession(db, user.id, testDevice))
+      await logOutOthers(laptop).expect(204)
+
+      await logOutOthers(phone).expect(401)
+
+      await profile(user.id, laptop).expect(200)
     })
   })
 

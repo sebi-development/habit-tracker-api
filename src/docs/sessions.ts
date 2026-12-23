@@ -11,6 +11,7 @@ export const sessionSchema = z.strictObject({
   type: z.enum(DEVICE_TYPES),
   ip: z.string().nullable(),
   createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
   current: z.boolean(),
 }).meta({ id: 'Session' })
@@ -25,10 +26,22 @@ export const sessionPaths = {
       tags: ['Sessions'],
       summary: 'List my logged-in devices',
       description: 'Active sessions only, newest first. `current` marks the device making this request. '
+        + '`lastUsedAt` is only refreshed when it is more than 10 minutes old, so it is accurate to about 10 minutes. '
         + 'Device names come from the User-Agent header, which the client controls: for display only.',
       security: secured,
       responses: {
         '200': { description: 'My devices', content: json(sessionListResponseSchema) },
+        '401': errorResponses.unauthorized,
+      },
+    },
+    delete: {
+      tags: ['Sessions'],
+      summary: 'Log out all my other devices',
+      description: 'Their tokens stop working at once; the device making this request stays logged in. '
+        + 'Succeeds also when there is no other device.',
+      security: secured,
+      responses: {
+        '204': { description: 'Other devices logged out' },
         '401': errorResponses.unauthorized,
       },
     },

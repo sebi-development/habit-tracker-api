@@ -49,6 +49,7 @@ export const sessions = pgTable('sessions', {
   ip: inet('ip'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).defaultNow().notNull(),
   userAgent: text('user_agent').notNull(),
   userId: uuid('user_id').references(() => users.id, {
     onDelete: 'cascade'

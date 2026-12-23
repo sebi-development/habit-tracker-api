@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ALTER COLUMN "last_used_at" SET NOT NULL;

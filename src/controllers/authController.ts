@@ -6,9 +6,9 @@ import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import { generateToken } from '../utils/jwt.ts'
 import { comparePasswords, hashPassword } from '../utils/passwords.ts'
 import { AppError, notFoundError } from '../utils/errors.ts'
-import { and, eq, ne } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { HTTP } from '../utils/httpStatus.ts'
-import { createSession, deviceOf } from '../services/sessions.ts'
+import { createSession, deleteOtherSessions, deviceOf } from '../services/sessions.ts'
 
 export const register = async (req: Request<unknown, unknown, RegisterInput>, res: Response) => {
   const { email, username, password, firstName, lastName, timezone } = req.body
@@ -110,10 +110,7 @@ export const changePassword = async (req: AuthenticatedRequest<unknown, unknown,
       .update(users)
       .set({ password: hashedPassword, updatedAt: new Date() })
       .where(eq(users.id, userId))
-    await tx.delete(sessions).where(and(
-      eq(sessions.userId, userId),
-      ne(sessions.id, req.user!.sid)
-    ))
+    await deleteOtherSessions(tx, req.user!)
   })
 
   res.status(HTTP.NO_CONTENT).send()

@@ -14,48 +14,6 @@ describe('User Endpoints', () => {
     await cleanupDatabase()
   })
 
-  describe('GET /api/users', () => {
-    it('should require authentication', async () => {
-      await request(app).get('/api/users').expect(401)
-    })
-
-    it('should list users with public fields only', async () => {
-      const me = await createTestUser()
-      await createTestUser()
-
-      const response = await request(app).get('/api/users').set(auth(me.token)).expect(200)
-
-      expect(response.body.users).toHaveLength(2)
-      for (const user of response.body.users) {
-        expect(Object.keys(user).sort()).toEqual(['createdAt', 'id', 'username'])
-      }
-      expect(response.body.pagination).toEqual({ limit: 20, offset: 0, total: 2 })
-    })
-
-    it('should paginate with limit and offset', async () => {
-      const me = await createTestUser({ username: 'aaa-first' })
-      await createTestUser({ username: 'bbb-second' })
-      await createTestUser({ username: 'ccc-third' })
-
-      const response = await request(app)
-        .get('/api/users?limit=1&offset=1')
-        .set(auth(me.token))
-        .expect(200)
-
-      expect(response.body.users).toHaveLength(1)
-      expect(response.body.users[0].username).toBe('bbb-second')
-      expect(response.body.pagination).toEqual({ limit: 1, offset: 1, total: 3 })
-    })
-
-    it('should reject invalid pagination with 400', async () => {
-      const me = await createTestUser()
-
-      await request(app).get('/api/users?limit=0').set(auth(me.token)).expect(400)
-      await request(app).get('/api/users?limit=1000').set(auth(me.token)).expect(400)
-      await request(app).get('/api/users?offset=abc').set(auth(me.token)).expect(400)
-    })
-  })
-
   describe('GET /api/users/:id', () => {
     it('should return the full profile for yourself, without the password', async () => {
       const me = await createTestUser()
@@ -253,14 +211,6 @@ describe('User Endpoints', () => {
   })
 
   describe('matches the OpenAPI document', () => {
-    it('GET /api/users: 200, 400 and 401', async () => {
-      const me = await createTestUser()
-
-      expectContract(await request(app).get('/api/users').set(auth(me.token)).expect(200))
-      expectContract(await request(app).get('/api/users?limit=0').set(auth(me.token)).expect(400))
-      expectContract(await request(app).get('/api/users').expect(401))
-    })
-
     it('GET /api/users/{id}: 200 (me and someone else), 400, 401 and 404', async () => {
       const me = await createTestUser()
       const other = await createTestUser()
