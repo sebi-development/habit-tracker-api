@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { authenticateToken } from "../middleware/auth.ts";
-import { validateBody, validateParams, validateQuery } from "../middleware/validation.ts";
+import { validateBody, validateParams } from "../middleware/validation.ts";
 import { deleteUser, getUser, updateUser } from "../controllers/userController.ts";
-import { deleteUserSchema, listUsersQuerySchema, updateUserSchema, userParamsSchema } from "../validation/users.ts";
+import { deleteUserSchema, updateUserSchema, userParamsSchema } from "../validation/users.ts";
 
 const router = Router()
 

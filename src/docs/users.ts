@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { ZodOpenApiPathsObject } from 'zod-openapi'
-import { deleteUserSchema, listUsersQuerySchema, updateUserSchema, userParamsSchema } from '../validation/users.ts'
+import { deleteUserSchema, updateUserSchema, userParamsSchema } from '../validation/users.ts'
 import { errorResponses, json, requiredBody, secured } from './common.ts'
 
 const publicUserSchema = z.strictObject({
@@ -20,15 +20,6 @@ const profileSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 }).meta({ id: 'Profile' })
 
-const userListResponseSchema = z.strictObject({
-  users: z.array(publicUserSchema),
-  pagination: z.strictObject({
-    limit: z.number().int(),
-    offset: z.number().int(),
-    total: z.number().int(),
-  }),
-}).meta({ id: 'UserListResponse' })
-
 const userResponseSchema = z.strictObject({
   user: z.union([profileSchema, publicUserSchema]),
 }).meta({ id: 'UserResponse' })
@@ -39,20 +30,6 @@ const profileResponseSchema = z.strictObject({
 }).meta({ id: 'ProfileResponse' })
 
 export const userPaths = {
-  '/api/users': {
-    get: {
-      tags: ['Users'],
-      summary: 'List users',
-      description: 'Public fields only, sorted by username.',
-      security: secured,
-      requestParams: { query: listUsersQuerySchema },
-      responses: {
-        '200': { description: 'One page of users', content: json(userListResponseSchema) },
-        '400': errorResponses.badRequest,
-        '401': errorResponses.unauthorized,
-      },
-    },
-  },
   '/api/users/{id}': {
     get: {
       tags: ['Users'],

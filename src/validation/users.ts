@@ -26,12 +26,3 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>
 export const deleteUserSchema = z.object({ currentPassword: existingPasswordSchema })
 export type DeleteUserInput = z.infer<typeof deleteUserSchema>
 // { currentPassword: string }
-
-// ── GET /api/users (query string) ─────────────────────────────────────────────────────────────────
-
-export const listUsersQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  offset: z.coerce.number().int().min(0).default(0),
-})
-export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>
-// { limit: number, offset: number }

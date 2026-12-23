@@ -65,7 +65,6 @@ This table is an overview. The full reference, with every request, response and 
 | POST | `/api/tags` | yes | Create a tag: `name` (unique per user) and optional `color` as `#rrggbb` |
 | PATCH | `/api/tags/:id` | yes | Rename or recolor your tag (409 if you already have that name) |
 | DELETE | `/api/tags/:id` | yes | Delete your tag; habits keep existing, only the link goes (204) |
-| GET | `/api/users` | yes | Browse users (`id`, `username` only), paginated with `limit` and `offset` |
 | GET | `/api/users/:id` | yes | Your full profile for your own id, public fields for anyone else's |
 | PUT | `/api/users/:id` | yes | Update your own profile (403 for anyone else's) |
 | DELETE | `/api/users/:id` | yes | Delete your own account with all its habits, completions and tags; needs `currentPassword` (204) |
