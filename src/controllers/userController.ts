@@ -6,7 +6,7 @@ import type { DeleteUserInput, UpdateUserInput, UserParams } from '../validation
 import { eq } from 'drizzle-orm'
 import { AppError, notFoundError } from '../utils/errors.ts'
 import { HTTP } from '../utils/httpStatus.ts'
-import { comparePasswords } from '../utils/passwords.ts'
+import { assertCurrentPassword } from '../services/users.ts'
 
 // What anyone logged in may see about a user.
 const publicColumns = {
@@ -52,7 +52,7 @@ export const updateUser = async (
     throw new AppError(HTTP.FORBIDDEN, 'You can only update your own profile')
   }
 
-  // Taken email/username (unique violation) becomes a 409 in errorHandler.
+  // A taken username (unique violation) becomes a 409 in errorHandler.
   const [user] = await db
     .update(users)
     .set({ ...req.body, updatedAt: new Date() })
@@ -75,15 +75,7 @@ export const deleteUser = async (req: AuthenticatedRequest<UserParams, unknown, 
 
   if (id !== userId) throw new AppError(HTTP.FORBIDDEN, 'You can only delete your own account')
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { password: true }
-  })
-
-  // The token can outlive the account
-  if (!user) throw notFoundError('User')
-
-  if (!(await comparePasswords(currentPassword, user.password))) throw new AppError(HTTP.BAD_REQUEST, 'Current password is incorrect')
+  await assertCurrentPassword(userId, currentPassword)
 
   const [deletedUser] = await db.delete(users).where(eq(users.id, userId)).returning({ userId: users.id })
 

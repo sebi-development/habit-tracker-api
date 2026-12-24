@@ -1,14 +1,15 @@
 import type { Request, Response } from 'express'
 import db from '../db/connection.ts'
 import { sessions, users, type User } from '../db/schema.ts'
-import type { ChangePasswordInput, RegisterInput, LoginInput } from '../validation/auth.ts'
+import type { ChangeEmailInput, ChangePasswordInput, RegisterInput, LoginInput } from '../validation/auth.ts'
 import type { AuthenticatedRequest } from '../middleware/auth.ts'
 import { generateToken } from '../utils/jwt.ts'
 import { comparePasswords, hashPassword } from '../utils/passwords.ts'
-import { AppError, notFoundError } from '../utils/errors.ts'
+import { AppError } from '../utils/errors.ts'
 import { eq } from 'drizzle-orm'
 import { HTTP } from '../utils/httpStatus.ts'
 import { createSession, deleteOtherSessions, deviceOf } from '../services/sessions.ts'
+import { assertCurrentPassword } from '../services/users.ts'
 
 export const register = async (req: Request<unknown, unknown, RegisterInput>, res: Response) => {
   const { email, username, password, firstName, lastName, timezone } = req.body
@@ -91,18 +92,7 @@ export const changePassword = async (req: AuthenticatedRequest<unknown, unknown,
   const { currentPassword, newPassword } = req.body
   const userId = req.user!.id
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { password: true }
-  })
-
-  // The token can outlive the account
-  if (!user) throw notFoundError('User')
-
-  // 400, not 401: the token is fine, and clients treat 401 as "logged out"
-  if (!(await comparePasswords(currentPassword, user.password))) {
-    throw new AppError(HTTP.BAD_REQUEST, 'Current password is incorrect')
-  }
+  await assertCurrentPassword(userId, currentPassword)
   const hashedPassword = await hashPassword(newPassword)
 
   await db.transaction(async (tx) => {
@@ -112,6 +102,18 @@ export const changePassword = async (req: AuthenticatedRequest<unknown, unknown,
       .where(eq(users.id, userId))
     await deleteOtherSessions(tx, req.user!)
   })
+
+  res.status(HTTP.NO_CONTENT).send()
+}
+
+export const changeEmail = async (req: AuthenticatedRequest<unknown, unknown, ChangeEmailInput>, res: Response) => {
+  const { email, currentPassword } = req.body
+  const userId = req.user!.id
+
+  await assertCurrentPassword(userId, currentPassword)
+
+  // A taken email (unique violation) becomes a 409 in errorHandler
+  await db.update(users).set({ email, updatedAt: new Date() }).where(eq(users.id, userId))
 
   res.status(HTTP.NO_CONTENT).send()
 }

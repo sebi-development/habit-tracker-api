@@ -50,6 +50,15 @@ export const loginSchema = z.union([
 export type LoginInput = z.infer<typeof loginSchema>
 // { email: string, password: string } | { username: string, password: string }
 
+// ── PUT /api/auth/email ───────────────────────────────────────────────────────────────────────────
+
+export const changeEmailSchema = z.object({
+  email: insertUserSchema.shape.email,
+  currentPassword: existingPasswordSchema,
+})
+export type ChangeEmailInput = z.infer<typeof changeEmailSchema>
+// { email: string, currentPassword: string }
+
 // ── PUT /api/auth/password ────────────────────────────────────────────────────────────────────────
 
 export const changePasswordSchema = z.object({
